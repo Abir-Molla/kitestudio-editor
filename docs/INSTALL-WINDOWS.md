@@ -15,6 +15,8 @@ About five minutes. You need Windows 11, or Windows 10 (64-bit, version 1809 or 
    Your browser may say that the file "isn't commonly downloaded". In Edge, point at it in the list of downloads, click **...**, then **Keep**. Click **Show more** and **Keep anyway** if it asks once more.
 2. Open the file from your Downloads folder.
 3. Windows may show a blue window: **"Windows protected your PC"**. Click **More info**, then **Run anyway**.
+
+   <img src="images/windows-warning.webp" width="640" alt="The blue window of Windows. On the left the link More info, on the right the same window after the click, with the button Run anyway">
 4. Follow the installer: **Next**, then **Install**. It does not ask for an administrator, because it installs KiteStudio only for you.
 
    <img src="images/windows-setup.webp" width="480" alt="The installer of KiteStudio">
