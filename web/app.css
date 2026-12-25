@@ -305,6 +305,7 @@ pre{font:11px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;overflow-wra
 .ed{-webkit-user-select:none;user-select:none}.ed input,.ed textarea,.ed select{-webkit-user-select:text;user-select:text}
 
 .page>.note{margin-bottom:16px;align-items:center}.page>.note>.ic{margin:0}
+.note.need{align-items:flex-start}.note.need>.ic{margin-top:2px}.note.need a{color:var(--accent-ink)}.note.need code{display:flex;align-items:center;flex:0 1 auto;width:auto}
 
 @media (max-width:700px){.page>.note{flex-wrap:wrap}}
 

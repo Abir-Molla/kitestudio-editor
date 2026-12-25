@@ -123,7 +123,13 @@ const ok = (name, c, more = "") => {
     await p.locator('[data-a="copy"]').click();
     ok("the line can be copied", (await p.evaluate(() => navigator.clipboard.readText())) === "brew install ffmpeg");
     await each("needs");
+    await p.locator('[data-a="again"]').first().click();
+    await p.getByText("Still not found: FFmpeg, Node.js").waitFor();
+    ok("checks again and says what is still missing", true);
     await p.unroute("**/api/projects");
+    await p.locator('[data-a="again"]').first().click();
+    await p.getByText("is not on this computer").first().waitFor({ state: "detached" });
+    ok("and the note goes when it is there", true);
     for (const [h, o] of [
       [`evil.test:${PORT}`, 403],
       [`localhost:${PORT}`, 200],

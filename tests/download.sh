@@ -52,4 +52,7 @@ echo "Gatekeeper here: $(spctl --status 2>&1 || true)"
 xattr -w -r com.apple.quarantine "0083;$(printf %x "$(date +%s)");Safari;" "$app"
 spctl --assess --type execute -v "$app" 2>&1 || true
 (open "$app" || true) & sleep 8; shot warning
+osascript -e 'tell application "System Events" to tell process "CoreServicesUIAgent" to click button "Done" of window 1' || true
+open "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Security" || true; sleep 8; shot settings
+osascript -e 'tell application "System Events" to key code 119' || true; sleep 2; shot settings2
 echo "All fine"

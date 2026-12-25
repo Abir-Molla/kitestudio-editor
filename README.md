@@ -1,24 +1,138 @@
+<div align="center">
+
+<img src="web/logo.svg" width="84" alt="">
+
 # KiteStudio
 
-A timeline editor for [HyperFrames](https://github.com/heygen-com/hyperframes) projects. Open a finished motion, change it by hand, render it to a new file. It is another way to edit beside HyperFrames' own Studio. It runs on your computer, needs no account, and has no AI in it.
+**Edit your HyperFrames videos by hand.**<br>
+Click the words and type. Drag a box. Cut, zoom, move the voice. Then render a new file.
 
-![The editor with a sample project: lines on the left, the picture, notes on the right and the timeline below](docs/editor.png)
+[![Download for Mac](https://img.shields.io/badge/Download_for_Mac-1E6BFF?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/Abir-Molla/kitestudio-editor/releases/latest/download/KiteStudio.dmg)
+
+[![Latest version](https://img.shields.io/github/v/release/Abir-Molla/kitestudio-editor?label=version&color=1E6BFF)](https://github.com/Abir-Molla/kitestudio-editor/releases/latest)
+[![Tests](https://github.com/Abir-Molla/kitestudio-editor/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/Abir-Molla/kitestudio-editor/actions/workflows/test.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-0B7345)](LICENSE)
+
+Free, for macOS 14 or newer, Apple silicon and Intel
+
+[Install](docs/INSTALL.md) · [How to use it](docs/GUIDE.md) · [Report a problem](https://github.com/Abir-Molla/kitestudio-editor/issues)
+
+<img src="docs/images/demo.gif" width="900" alt="A title is changed by typing, a label is dragged to a new place, an arrow is added, a phrase of the voice is moved, and the video plays">
+
+</div>
+
+[HyperFrames](https://github.com/heygen-com/hyperframes) makes videos from HTML. KiteStudio opens a finished one on a timeline, so you can change the last details yourself, without touching code. It works beside HyperFrames' own Studio, runs on your computer, needs no account and has no AI in it.
+
+## Install
+
+1. **[Download KiteStudio.dmg](https://github.com/Abir-Molla/kitestudio-editor/releases/latest/download/KiteStudio.dmg)**, open it and drag KiteStudio onto Applications.
+2. Open it. **The first time, your Mac shows a warning.** That is normal: the app is free and has no paid Apple account, so Apple has not checked it. Click **Done**, then go to **System Settings > Privacy & Security**, scroll down and click **Open Anyway**.
+3. Click **Try the example**.
+
+Rendering also needs [Node.js](https://nodejs.org/en/download) 22 or newer and FFmpeg, and the small pictures in the timeline need Google Chrome. The app tells you when Node.js or FFmpeg is missing.
+
+**New to this? The [install guide](docs/INSTALL.md) shows every step with pictures**, why the warning comes, and what to do when something does not work.
 
 ## What you can do
 
-- **Words:** click them on the picture and type.
-- **Boxes:** drag, resize, recolour, copy or hide any element of a scene. Its animation stays, and lines that end at it come along.
-- **Add:** zoom, box, arrow, blur, cover, text, and sounds from the project's own `assets/sfx` folder (WAV).
-- **Cut** a piece out of the whole video.
-- **Voice:** move a phrase, turn it down or off. Its caption goes along.
-- **Notes** at any second, undo and redo, named versions.
-- **Render** with the HyperFrames version the project was made with.
+<table>
+<tr>
+<td width="50%" valign="top">
 
-Your project is only read. Edits are in `edits.json`, notes in `review.json`, versions in `edits-history/`, and the render goes to `out/<project>-edited.mp4`, all in the project's folder. Delete those files and nothing is left of it.
+**Change what is in the picture**
 
-## Start
+Click any box, card or logo. Drag it, resize it, give it another colour, copy it or hide it. Its animation stays.
 
-You need macOS or Linux, Python 3.9 or newer, [Node.js](https://nodejs.org) 22 or newer, FFmpeg (`brew install ffmpeg`) and Google Chrome (for the small pictures in the timeline).
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/editor-dark.webp"><img src="docs/images/editor-light.webp" alt="A card is moved and made bigger"></picture>
+
+</td>
+<td width="50%" valign="top">
+
+**Change the words**
+
+Click a title or a caption and type. You see it at once, in the right font and at the right moment.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/words-dark.webp"><img src="docs/images/words-light.webp" alt="A title is changed"></picture>
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+**Show where to look**
+
+Add a zoom, box, arrow, blur, cover or text, and drag it into place. The rest can get a little darker.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/box-dark.webp"><img src="docs/images/box-light.webp" alt="A box and an arrow on the picture"></picture>
+
+</td>
+<td valign="top">
+
+**Shorts too**
+
+Tall videos open in the same editor with the same tools.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/tall-dark.webp"><img src="docs/images/tall-light.webp" alt="A tall video in the editor"></picture>
+
+</td>
+</tr>
+</table>
+
+Also:
+
+- **Cut** a piece out of the whole video, picture and sound together
+- **Voice:** every phrase is a clip. Move it, turn it down or off, and its caption goes along
+- **Sounds** from your own project's `assets/sfx` folder (WAV)
+- **Notes** at any second
+- **Undo**, redo and named versions
+- **Render** with the HyperFrames version your project was made with
+- Light and dark
+
+## Your project stays safe
+
+KiteStudio only reads your project. Your edits go into `edits.json`, notes into `review.json`, versions into `edits-history/`, and the finished video into `out/<project>-edited.mp4`, all in the project's folder. Delete those and the project is as it was before.
+
+Nothing is sent anywhere. The app answers only on your own computer.
+
+> **Open only projects you trust.** A HyperFrames project is a web page with scripts, and those scripts run to play the preview. Treat a project from a stranger like a program from a stranger.
+
+## Questions
+
+<details><summary><b>Do I need HyperFrames?</b></summary><br>
+
+You need a project made with it, for example by an AI agent or by hand. KiteStudio does not make new videos, it changes finished ones. The app gets HyperFrames by itself for the first render. To look around without a project, click **Try the example**.
+</details>
+
+<details><summary><b>Is the warning on the Mac dangerous?</b></summary><br>
+
+The warning says that Apple does not know who made the app. It does not say that something bad was found. You can read all of the code here, and GitHub builds the download from it. More in the [install guide](docs/INSTALL.md#why-does-this-come).
+</details>
+
+<details><summary><b>Can it open a normal MP4?</b></summary><br>
+
+No. It needs the HyperFrames project (the folder with `index.html`), because it changes the real words and boxes in it, not pixels.
+</details>
+
+<details><summary><b>Which projects can it not open?</b></summary><br>
+
+It tells you when a project uses one of these:
+
+- a script loaded as a module (`<script type="module">`)
+- HyperFrames variables
+- a composition inside a composition inside the main one
+- a scene that starts after another one by name (`data-start="other-scene"`)
+
+It also cannot move a video or picture clip of the project in time, or make a new animation. The name of a project folder may have letters, numbers, dots and dashes only.
+</details>
+
+<details><summary><b>Windows or Linux?</b></summary><br>
+
+Windows does not work. On Linux you can run it from the source, see below. There is no app for it, and it is used much less there.
+</details>
+
+## Run it from the source
+
+For Linux, or to change the app itself. You need Python 3.9 or newer, Node.js 22 or newer, FFmpeg and Google Chrome.
 
 ```sh
 git clone https://github.com/Abir-Molla/kitestudio-editor.git
@@ -26,34 +140,13 @@ cd kitestudio-editor
 ./start.sh
 ```
 
-It opens http://localhost:4370. Choose the folder your projects are in, and every HyperFrames project in it is listed. A new project in that folder shows up by itself. The first render downloads HyperFrames through `npx`.
+It opens http://localhost:4370 in your browser.
 
-On a Mac it can also have a window of its own. Run `./start.sh` once, then:
+On a Mac, `mac/build.sh` makes a KiteStudio.app that runs the files in this folder. `mac/release.sh` makes the download with everything in it.
 
-```sh
-mac/build.sh
-```
+<details><summary><b>How it is built</b></summary><br>
 
-This makes `KiteStudio.app` in Applications. It is not signed by Apple, so build it on the Mac you use it on.
-
-## Open only projects you trust
-
-A HyperFrames project is a web page with scripts, and those scripts run inside the app's page to play the preview. Treat a project from somebody else like a program from somebody else. The app answers only on your own computer, and other websites cannot use it.
-
-## What it cannot open or do yet
-
-It says so when a project uses one of these:
-
-- a script loaded as a module (`<script type="module">`)
-- HyperFrames variables
-- a composition inside a composition inside the main one
-- a scene that starts after another one by name (`data-start="other-scene"`)
-
-Also not possible: moving a video or picture clip of the project in time, making a new animation, and opening a plain MP4. A project folder needs a name with letters, numbers, dots and dashes only.
-
-Linux is not tested yet. Windows does not work.
-
-## How it works
+A small Python server without any packages, and plain JavaScript in the page.
 
 | File | What it does |
 | --- | --- |
@@ -65,21 +158,27 @@ Linux is not tested yet. Windows does not work.
 | `stills.cjs` | the small pictures in the timeline |
 | `web/scenes.js` | plays the project's own pages and changes them live |
 | `web/editor.js`, `things.js`, `workspace.js` | the editor |
-| `mac/` | the Mac window |
+| `mac/` | the Mac window and the download |
 
 There is no second copy of a scene for the preview: the project's own HTML plays, and the render gets the same changes. `tests/match.py` renders a video with every kind of edit and compares it with the preview, picture by picture.
 
 Settings and previews are in `~/.kitestudio`. `KITESTUDIO_HOME` names another place, and `KITESTUDIO_FOLDERS` (a list like `PATH`) sets the folders without the app.
+</details>
 
-## Tests
+<details><summary><b>Tests</b></summary><br>
 
 ```sh
 sh tests/run.sh
 sh tests/run.sh render
 ```
 
-The second one also makes a real render.
+The second one also makes a real render. GitHub runs them on macOS and Linux for every change. Before a release it also installs the download on clean Macs, opens it, and renders the example.
+</details>
+
+## Help and ideas
+
+Found a problem or miss something? [Open an issue](https://github.com/Abir-Molla/kitestudio-editor/issues) and say what you did, what you expected and what happened. Changes are welcome as a pull request.
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The fonts and GSAP have licenses of their own, see [NOTICE.md](NOTICE.md).
+[MIT](LICENSE). The fonts, GSAP and the other parts have licenses of their own, see [NOTICE.md](NOTICE.md). KiteStudio is not made by, or connected with, HeyGen (HyperFrames).

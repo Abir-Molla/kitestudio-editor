@@ -1,0 +1,155 @@
+# How to use KiteStudio
+
+KiteStudio changes a video that already exists as a [HyperFrames](https://github.com/heygen-com/hyperframes) project. You click, drag and type, and you see the change at once. Your first video is never overwritten.
+
+Not installed yet? Start with [Install](INSTALL.md).
+
+- [Open a project](#open-a-project)
+- [The screen](#the-screen)
+- [Change words](#change-words)
+- [Move or recolour something in the picture](#move-or-recolour-something-in-the-picture)
+- [Add a zoom, box, arrow, blur or text](#add-a-zoom-box-arrow-blur-or-text)
+- [Cut a piece out](#cut-a-piece-out)
+- [Move the voice](#move-the-voice)
+- [Sounds](#sounds)
+- [Notes](#notes)
+- [Undo and versions](#undo-and-versions)
+- [Make the video](#make-the-video)
+- [Keyboard](#keyboard)
+- [Where your files are](#where-your-files-are)
+
+## Open a project
+
+The first time, KiteStudio asks where your projects are.
+
+- **Try the example** gives you two small videos to play with.
+- **Choose a folder** opens your own. Choose the folder that has your project folders in it, for example `Movies/HyperFrames`.
+
+Every project in that folder is listed. A new project shows up by itself. With **Folders** at the top right you can add more folders.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/projects-dark.webp"><img src="images/projects-light.webp" alt="The list of projects"></picture>
+
+Click a project to open it. The first time this can take half a minute, because the small pictures and the sound for the timeline are made.
+
+> Open only projects you trust. A HyperFrames project is a web page with scripts in it, so treat one from a stranger like a program from a stranger.
+
+## The screen
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/editor-dark.webp"><img src="images/editor-light.webp" alt="The editor: lines on the left, the picture in the middle, details on the right, the timeline below"></picture>
+
+| Where | What |
+| --- | --- |
+| Left | **Lines**: everything that is said. Click a line to go there |
+| Middle | The video. Click anything in it to change it |
+| Over the video | Buttons to add things |
+| Right | Details of what you clicked, and notes |
+| Below | The timeline. Each kind of thing has a row of its own |
+
+The three tabs at the top are **Review** (only watch and leave notes), **Edit** and **Render**. The upright line in the timeline (the playhead) shows where you are. Drag it, or click a line on the left.
+
+## Change words
+
+1. Click the words in the picture.
+2. Type the new words in the field on the right.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/words-dark.webp"><img src="images/words-light.webp" alt="The words of a title are changed in the field on the right"></picture>
+
+This changes the picture, not the voice. Captions can be changed the same way.
+
+## Move or recolour something in the picture
+
+1. Click a box, a card or a logo in the picture. It gets a blue frame.
+2. Drag it to a new place, or drag a corner to change its size.
+3. On the right you can change its colours, copy it, or hide it.
+
+It keeps its movement: a card that flies in still flies in, only to the new place.
+
+## Add a zoom, box, arrow, blur or text
+
+1. Go to the second where it should start.
+2. Click a button over the picture: **Zoom, Box, Arrow, Blur, Cover** or **Text**.
+3. Drag it to its place in the picture.
+4. In the timeline, drag its ends to make it longer or shorter.
+
+| Button | Good for |
+| --- | --- |
+| Zoom | Going closer to one part of the picture |
+| Box, Arrow | Showing where to look |
+| Blur, Cover | Hiding a name, an e-mail address or a number |
+| Text | A word or a short line on top |
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/box-dark.webp"><img src="images/box-light.webp" alt="A box and an arrow show where to look, the rest is a little darker"></picture>
+
+## Cut a piece out
+
+1. Put the playhead where the piece starts.
+2. Click **Cut** at the timeline.
+3. Drag the end of the cut to where the piece stops.
+
+Picture, voice and sounds are cut together. The new length is shown under the video. To take a cut back, click it and press Delete.
+
+## Move the voice
+
+The Voice row has one clip for each phrase. Drag a clip to say it earlier or later. Its caption goes with it. Click a clip to make it louder, softer or silent.
+
+## Sounds
+
+Click **Sound** to add a sound from the project. KiteStudio has no sounds of its own: it offers the WAV files in the folder `assets/sfx` of your project. Click a sound in the Sounds row to turn it down or off.
+
+## Notes
+
+Write a note on the right, and it stays at that second. Good for "change this later" or for a second person. You can copy a note, for example to send it to somebody, or remove it.
+
+## Undo and versions
+
+- Everything is saved as you work. There is no Save button.
+- **Command Z** undoes, also many steps.
+- The clock button at the top right keeps versions. Give this moment a name, and you can go back to it any time.
+
+## Make the video
+
+1. Click **Render** at the top right. You see a list of everything that changes.
+2. Click **Render the full video** and wait. You can go on working in other apps.
+3. Watch the finished video on the same page.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/render-dark.webp"><img src="images/render-light.webp" alt="The render page: what changes, and the finished video"></picture>
+
+The new file is in your project: `out/<project>-edited.mp4`. The first video stays as it is.
+
+Tall videos (Shorts, Reels) work exactly the same:
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/tall-dark.webp"><img src="images/tall-light.webp" alt="A tall video in the editor"></picture>
+
+## Keyboard
+
+Press **?** in the editor to see all of them.
+
+| Key | What it does |
+| --- | --- |
+| Space | Play or pause |
+| ← → | One frame back or forward, with Shift one second |
+| ↑ ↓ | Previous or next edit |
+| Z B A R V T | Zoom, box, arrow, blur, cover, text |
+| C | Cut |
+| E | Sound |
+| M | Note |
+| ⌘ B | Split |
+| ⌘ C, ⌘ V, ⌘ D | Copy, paste, duplicate |
+| ⌘ Z, ⇧ ⌘ Z | Undo, redo |
+| Delete | Delete, or hide a box of the video |
+| F | Full screen |
+
+## Where your files are
+
+All in the folder of your project. KiteStudio never changes the project's own files.
+
+| File | What is in it |
+| --- | --- |
+| `edits.json` | your edits |
+| `review.json` | your notes |
+| `edits-history/` | your versions |
+| `out/<project>-edited.mp4` | the finished video |
+
+Delete these and the project is as it was before.
+
+Something missing or wrong? [Tell us](https://github.com/Abir-Molla/kitestudio-editor/issues).

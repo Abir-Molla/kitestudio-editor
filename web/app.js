@@ -91,7 +91,7 @@ const needs = () =>
   (S.needs || [])
     .map(
       (n) =>
-        `<div class="note warn" style="margin-bottom:12px">${ic("warn")}<div class="body"><b>${esc(n.name)} is not on this computer</b><p style="margin-top:2px">${esc(n.why)} ${esc(n.how)}</p>${n.copy ? `<p class="row" style="margin-top:8px"><code class="fld" style="flex:0 1 auto;width:auto">${esc(n.copy)}</code><button class="btn s" data-a="copy" data-v="${esc(n.copy)}">${ic("copy")}Copy</button></p>` : ""}${n.link ? `<p style="margin-top:8px"><a href="${esc(n.link)}" target="_blank" rel="noopener">${esc(n.label)}</a></p>` : ""}<p class="sm mut" style="margin-top:8px">Open ${esc(APP)} again when it is installed.</p></div></div>`,
+        `<div class="note warn need" style="margin-bottom:12px">${ic("warn")}<div class="body"><b>${esc(n.name)} is not on this computer</b><p style="margin-top:2px">${esc(n.why)} ${esc(n.how)}</p>${n.copy ? `<p class="row" style="margin-top:8px"><code class="fld">${esc(n.copy)}</code><button class="btn s" data-a="copy" data-v="${esc(n.copy)}">${ic("copy")}Copy</button></p>` : ""}${n.link ? `<p style="margin-top:8px"><a href="${esc(n.link)}" target="_blank" rel="noopener">${esc(n.label)}</a></p>` : ""}<p style="margin-top:10px"><button class="btn s" data-a="again">Installed it? Check again</button></p></div></div>`,
     )
     .join("");
 const state = (p) =>
@@ -421,6 +421,18 @@ const A = {
   fadd: (v) => setFolders({ add: v }),
   fdel: (v) => setFolders({ remove: v }),
   xd: closeDrawer,
+  again: async (v, b) => {
+    b.disabled = true;
+    try {
+      takeList(await api("/api/projects"));
+      projects();
+      if (S.needs?.length)
+        toast(`Still not found: ${S.needs.map((n) => n.name).join(", ")}. If you just installed it, quit ${APP} and open it again.`);
+    } catch (e) {
+      b.disabled = false;
+      toast(e.message);
+    }
+  },
   retry: () => render(),
   theme: (v) => {
     S.theme = v;
