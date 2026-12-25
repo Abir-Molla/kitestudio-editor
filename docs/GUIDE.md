@@ -95,6 +95,15 @@ This changes the picture, not the voice. Captions can be changed the same way.
 
 It keeps its movement: a card that flies in still flies in, only to the new place.
 
+### Several things at once
+
+1. Press on an empty place in the picture and drag a frame over the things you want. Everything inside it is selected.
+2. Drag any one of them. All of them move together, the same way.
+3. Hold Shift and click a thing to add it, or to take it out again.
+
+If there is no empty place to start from, hold Shift and drag. Delete hides all of them, and ⌘ Z (Ctrl Z on Windows) brings them back.
+A click on an empty place selects nothing.
+
 ## Add a zoom, box, arrow, blur or text
 
 1. Go to the second where it should start.

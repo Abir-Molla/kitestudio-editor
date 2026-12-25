@@ -318,8 +318,9 @@ const KEYS = [
   ["Zoom with trackpad", "Pinch, or ⌘ scroll"],
   ["Split the item", "⌘ B"],
   ["Move the selected voice by one frame", "⌥ ← →"],
-  ["Move the selected box", "⌥ ← → ↑ ↓"],
-  ["Hide the selected box", "Delete"],
+  ["Select several boxes", "⇧ click, or drag"],
+  ["Move what is selected", "⌥ ← → ↑ ↓"],
+  ["Hide what is selected", "Delete"],
   ["Copy, paste, duplicate", "⌘ C, ⌘ V, ⌘ D"],
   ["Delete", "Delete"],
   ["Undo, redo", "⌘ Z, ⇧ ⌘ Z"],
@@ -487,7 +488,7 @@ document.addEventListener(
     }
     if (k === "escape" && d.classList.contains("big")) return use(() => big(false));
     if (!m && k === "f") return use(EA.big);
-    if (e.altKey && (k === "arrowup" || k === "arrowdown") && !rev() && cur()?.type === "pos")
+    if (e.altKey && (k === "arrowup" || k === "arrowdown") && !rev() && (several() || cur()?.type === "pos"))
       return use(() => push(0, k === "arrowup" ? -2 : 2));
     if (!m && (k === "arrowup" || k === "arrowdown") && e.target.type !== "range") return use(() => jump(k === "arrowup" ? -1 : 1));
     if (rev()) return;

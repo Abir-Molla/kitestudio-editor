@@ -593,6 +593,15 @@ window.HCScenes = function (M) {
       c.boxShadow !== "none"
     );
   };
+  /* does this element itself show something there? Words are looked at by hit(), and the empty middle of a big drawing is no thing */
+  const drawn = (e) =>
+    e.nodeName === "svg"
+      ? area(e) < 0.15 * FW * FH
+      : card(e) ||
+        !!e.ownerSVGElement ||
+        /^(VIDEO|CANVAS)$/.test(e.nodeName) ||
+        ["Right", "Bottom", "Left"].some((k) => parseFloat(s_(e)[`border${k}Width`]) > 0) ||
+        ["::before", "::after"].some((k) => !/^(none|normal)$/.test(e.ownerDocument.defaultView.getComputedStyle(e, k).content));
   const chain = (s, e) => {
     const l = [];
     for (; e && e !== s.root && s.root.contains(e); e = e.parentElement) {
@@ -645,7 +654,7 @@ window.HCScenes = function (M) {
     for (const s of shows())
       if (!still(s))
         for (const e of s.w.document.elementsFromPoint(x, y)) {
-          if (!s.root.contains(e) || full(e) || seen(e) < 0.3) continue;
+          if (!s.root.contains(e) || full(e) || seen(e) < 0.3 || !drawn(e)) continue;
           const id = thing(s, e.ownerSVGElement || e);
           if (id) return id;
         }
@@ -658,7 +667,7 @@ window.HCScenes = function (M) {
   /* one size up or down: the card around it, or what is in it at that place */
   function wider(id, d, x, y) {
     const [s, e] = elOf(id);
-    if (!e || id.includes("~")) return null;
+    if (!e || /~\d+$/.test(id)) return null;
     if (d > 0)
       return pid(
         s,
@@ -675,6 +684,47 @@ window.HCScenes = function (M) {
           (x === undefined || inside(k, x, y)),
       );
     return pid(s, all.sort((a, b) => area(b) - area(a))[0]);
+  }
+  const holds = (a, b) => {
+    const p = elOf(a)[1],
+      q = elOf(b)[1];
+    return !!p && !!q && p !== q && p.contains(q);
+  };
+  /* everything that can be moved and is seen now, measured once. The answer gives those in a part of the picture (x, y, width, height):
+     a box with its middle in it, or the box around several when all of it is in there */
+  function picker() {
+    const l = [];
+    for (const s of shows())
+      if (!still(s)) {
+        const m = (e) => {
+            const r = e.getBoundingClientRect();
+            return { e, r, big: area(e) > 0.35 * FW * FH, card: card(e) };
+          },
+          words = (e) => [...e.childNodes].some((c) => c.nodeType === 3 && c.nodeValue.trim());
+        for (const e of s.root.querySelectorAll("[data-n],[data-c]")) {
+          if (e.ownerSVGElement || full(e) || !(words(e) || drawn(e)) || seen(e) < 0.3) continue;
+          const c = e.closest("[data-c]");
+          if (c && c !== e) continue;
+          const q = (c ? [c] : chain(s, e)).map(m);
+          if (q.length) l.push([s, q, c]);
+        }
+      }
+    return ([x, y, w, h]) => {
+      const all = (q) => q.r.left >= x - 2 && q.r.top >= y - 2 && q.r.right <= x + w + 2 && q.r.bottom <= y + h + 2,
+        mid = (q) => {
+          const a = (q.r.left + q.r.right) / 2,
+            b = (q.r.top + q.r.bottom) / 2;
+          return !q.big && a >= x && a <= x + w && b >= y && b <= y + h;
+        },
+        got = new Map();
+      for (const [s, q, c] of l) {
+        const near = q.find((k) => k.card) || q[0],
+          t = q.filter((k) => k.card && all(k)).pop() || [near, q[0]].find((k) => mid(k) || all(k));
+        if (t) got.set(t.e, c ? `pos/${s.id}/${t.e.dataset.c}` : pid(s, t.e));
+      }
+      const E = [...got.keys()];
+      return E.filter((e) => !E.some((o) => o !== e && o.contains(e))).map((e) => got.get(e));
+    };
   }
   const inside = (e, x, y) => {
     const r = e.getBoundingClientRect();
@@ -802,7 +852,7 @@ window.HCScenes = function (M) {
   };
   const inksIn = (id) => {
     const [s, e] = elOf(id);
-    return e && s.ok && !id.includes("~")
+    return e && s.ok && !/~\d+$/.test(id)
       ? [...new Set(s.texts.filter(([n]) => e.contains(s.nodes[n])).map(([n]) => `stext/${s.id}/${n}`))]
           .map(inkOf)
           .filter((x, i, l) => x && l.findIndex((y) => y.id === x.id) === i)
@@ -849,6 +899,13 @@ window.HCScenes = function (M) {
     thingAt,
     thingOf,
     wider,
+    holds,
+    picker,
+    /* its name in the list of the scene, as "with" (tied) uses it */
+    nameIn: (id) => {
+      const [, c, n] = id.split("/");
+      return `${c}/${by.get(c).els[+n]}`;
+    },
     wordsIn: (id) => {
       const [s, e] = elOf(id);
       return e && s.ok

@@ -1,11 +1,13 @@
 /* What can be done by hand to a thing of a scene: move, size, colours, hide, copy. The edit lies on the item "pos/<scene>/<n>";
    a copy is part of the thing it was made from and is addressed "pos/<scene>/<n>~<k>". scenes.js draws it, markup.py renders it. */
-const isCopy = (id) => !!id && id.includes("~"),
+/* the scene of index.html itself is called "main~", so only a "~" behind the number says that it is a copy */
+const isCopy = (id) => /\/\d+~\d+$/.test(id || ""),
+  ofCopy = (id) => /^(.*)~(\d+)$/.exec(id).slice(1),
   LIMIT = [0.1, 6];
 const plainThing = (x) => !x.dx && !x.dy && (x.s || 1) === 1 && !x.fill && !x.ink && !x.hide && !x.copies?.length;
 /* the copy with this id, as the item list holds it */
 const copyOf = (id) => {
-  const [p, k] = id.split("~");
+  const [p, k] = ofCopy(id);
   return E.items.find((y) => y.id === p)?.copies?.[+k];
 };
 /* before the first change of place, size or sight: which line ends, dots and rings belong to it */
@@ -72,7 +74,7 @@ const thing = (id, f) => {
 };
 function hideIt(id = E.sel) {
   if (isCopy(id)) {
-    const [p, k] = id.split("~");
+    const [p, k] = ofCopy(id);
     E.sel = null;
     change(() => {
       own(p).copies.splice(+k, 1);
@@ -133,7 +135,7 @@ function copyThing(id = E.sel, from = null) {
 function takeThing(id = E.sel) {
   const r = PL?.scenes.place(id);
   if (!r) return null;
-  const p = id.split("~")[0],
+  const p = isCopy(id) ? ofCopy(id)[0] : id,
     x = byId(id),
     c = { dx: x.dx || 0, dy: x.dy || 0 };
   for (const k of ["s", "fill", "ink", "grad", "at"]) if (x[k]) c[k] = structuredClone(x[k]);
@@ -232,6 +234,15 @@ const hiddenHere = () => {
     ? `<div><span class="lab">Hidden by you</span><div class="panel">${l.map((x) => `<div class="li"><span class="grow clip1">${esc(nameOf(x.id))}</span><button class="btn s" data-e="unhide" data-v="${x.id}">Show</button></div>`).join("")}</div></div>`
     : "";
 };
+const pushButtons = () =>
+  `<div class="row wrap">${[
+    ["up", 0, -10, "Up"],
+    ["down", 0, 10, "Down"],
+    ["left", -10, 0, "Left"],
+    ["right", 10, 0, "Right"],
+  ]
+    .map(([i, a, b, n]) => `<button class="btn s" data-e="push" data-v="${a},${b}" title="${n} by 10 pixels">${ic(i)}${n}</button>`)
+    .join("")}</div>`;
 /* the panel */
 function thingPanel(o, x, head) {
   const cp = isCopy(x.id),
@@ -255,14 +266,7 @@ function thingPanel(o, x, head) {
     head(cp ? "Copy" : "Box", cp || isChanged(x) || inkedIn(x.id).length, cp) +
     (here ? "" : `<p class="note">${ic("info")}<span class="body">Move the playhead to a moment where you see it.</span></p>`) +
     `<div class="row wrap"><button class="btn s" data-e="copything" title="${keyed("Copy (⌘ D)")}">${ic("copy")}Copy</button><button class="btn s" data-e="hideit" title="${cp ? "Remove" : "Hide"} (Delete)">${ic(cp ? "trash" : "eyeoff")}${cp ? "Remove" : "Hide"}</button></div>
-    <div><span class="lab">Place</span><div class="row wrap">${[
-      ["up", 0, -10, "Up"],
-      ["down", 0, 10, "Down"],
-      ["left", -10, 0, "Left"],
-      ["right", 10, 0, "Right"],
-    ]
-      .map(([i, a, b, n]) => `<button class="btn s" data-e="push" data-v="${a},${b}" title="${n} by 10 pixels">${ic(i)}${n}</button>`)
-      .join("")}</div></div>
+    <div><span class="lab">Place</span>${pushButtons()}</div>
     ${rng("psize", "Size", Math.min(300, z), 20, 300, 5, z + "%")}
     ${here && !p.pic ? `<div><span class="lab">Colour behind it</span>${swatches("pfill", x.fill || p.fill, col)}</div>` : ""}${here && (ws.length || cw.length) ? `<div><span class="lab">Colour of the words</span>${swatches("pink", inkNow(x), col)}</div>` : ""}
     ${!cp && (isChanged(x) || inkedIn(x.id).length) ? `<p class="sm mut num">Now ${esc(did(x))}.</p><div><button class="btn s" data-e="reset">Back to the original</button></div>` : ""}

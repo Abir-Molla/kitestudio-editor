@@ -197,9 +197,9 @@ const SPARE = { pos: (x) => plainThing(x), loud: (x) => Math.abs(x.vol - 1) < 0.
   sndName = (x) => (VOL.has(x.id) ? "Voice" : sname(x.id.split("/")[1]));
 function partOf(id) {
   if (!id || !M) return undefined;
-  if (id.startsWith("pos/") && id.includes("~")) {
+  if (isCopy(id)) {
     const c = copyOf(id),
-      p = byId(id.split("~")[0]);
+      p = byId(ofCopy(id)[0]);
     return c && p && { ...c, id, type: "pos", src: "build", a: p.a, b: p.b };
   }
   const [t, c, n] = id.split("/"),
@@ -216,7 +216,7 @@ function partOf(id) {
   return q ? { ...base, a: q.a, b: q.b, vol: 1 } : undefined;
 }
 const own = (id) => {
-    if (id.includes("~")) return copyOf(id);
+    if (isCopy(id)) return copyOf(id);
     let x = E.items.find((y) => y.id === id);
     if (!x) E.items.push((x = partOf(id)));
     return x;
@@ -400,7 +400,9 @@ function undo(dir) {
   if (!from.length) return;
   to.push(JSON.stringify(E.items));
   E.items = JSON.parse(from.pop());
-  if (!cur()) E.sel = null;
+  if (E.sel && !cur()) E.sel = null;
+  E.many = E.many.filter(byId);
+  if (E.many.length === 1) E.sel = E.many[0];
   edited();
   drawInsp();
 }
@@ -747,6 +749,11 @@ const fxOn = (x) => !!x && ["zoom", "box", "arrow", "blur", "cover", "text"].inc
 function handles() {
   const hs = $("#hs"),
     s = cur();
+  if (PL && E.view === "edit" && !E.playing && manyFrames() !== null) {
+    const h = manyFrames();
+    if (h !== hsKey) hs.innerHTML = hsKey = h;
+    return;
+  }
   /* words and boxes of the project: a frame around the selected ones, a thin one around those under the mouse */
   if (PL && E.view === "edit" && !E.playing && !fxOn(s)) {
     const fr = (id, c) => {
@@ -1220,10 +1227,11 @@ function drawInsp() {
   }
   drawNotes();
   if (E.view === "review") return drawReview(o);
+  if (several()) return manyPanel(o);
   const x = cur();
   if (!x) {
     const n = countEdits();
-    o.innerHTML = `${staleBox(1)}${goneFiles()}${otherFont()}<h2>Change this video</h2><ul class="how"><li>${ic("text")}<span><b>Words:</b> click them on the picture.</span></li><li>${ic("move")}<span><b>A box in it:</b> drag it on the picture. Click it for size, colours, copy and hide.</span></li><li>${ic("box")}<span><b>Zoom, box, arrow, blur, text:</b> add them with the buttons over the picture.</span></li><li>${ic("cut")}<span><b>Cut:</b> put the playhead where it starts, then press Cut.</span></li>${SAY.size ? `<li>${ic("wave")}<span><b>Voice:</b> drag its clip in the Voice row.</span></li>` : ""}<li>${ic("bell")}<span><b>A sound:</b> click it in the Sounds row to turn it down or off.</span></li></ul>${hiddenHere()}<div class="note">${ic("check")}<div>${n ? `<b>${many(n, "edit")} here.</b> Saved as you work.` : "<b>No edits yet.</b> This is exactly how it was made."} Nothing in the project itself is overwritten.</div></div>`;
+    o.innerHTML = `${staleBox(1)}${goneFiles()}${otherFont()}<h2>Change this video</h2><ul class="how"><li>${ic("text")}<span><b>Words:</b> click them on the picture.</span></li><li>${ic("move")}<span><b>A box in it:</b> drag it on the picture. Click it for size, colours, copy and hide.</span></li><li>${ic("plus")}<span><b>Several at once:</b> drag over them from an empty place, or Shift-click each one. Then drag one, and all of them move.</span></li><li>${ic("box")}<span><b>Zoom, box, arrow, blur, text:</b> add them with the buttons over the picture.</span></li><li>${ic("cut")}<span><b>Cut:</b> put the playhead where it starts, then press Cut.</span></li>${SAY.size ? `<li>${ic("wave")}<span><b>Voice:</b> drag its clip in the Voice row.</span></li>` : ""}<li>${ic("bell")}<span><b>A sound:</b> click it in the Sounds row to turn it down or off.</span></li></ul>${hiddenHere()}<div class="note">${ic("check")}<div>${n ? `<b>${many(n, "edit")} here.</b> Saved as you work.` : "<b>No edits yet.</b> This is exactly how it was made."} Nothing in the project itself is overwritten.</div></div>`;
     return;
   }
   if (["stext", "pos", "loud"].includes(x.type)) return drawScene(o, x);
@@ -1468,6 +1476,7 @@ function add(kind) {
   }
 }
 function del() {
+  if (several()) return hideMany();
   const x = cur();
   if (!x) return;
   if (x.type === "pos") return hideIt();
@@ -1553,6 +1562,7 @@ function boxTo(x, dx, dy) {
   x.dy = Math.round(dy);
 }
 const push = (dx, dy) => {
+    if (several()) return pushMany(dx, dy);
     const id = E.sel,
       r = PL?.scenes.place(id);
     if (!r) return r ? 0 : toast("Move the playhead to a moment where you see this box");
@@ -1626,17 +1636,25 @@ function pressScene(e, sx, sy) {
     },
     () => {
       if (x) return frames();
-      if (y && isCap(y) && !E.adv) EA.adv();
-      const pick = y && !(isCap(y) && E.lock.cap) ? w : id ? id : null;
-      select(pick);
-      if (pick && pick === w)
-        requestAnimationFrame(() => {
-          const q = $(`[data-sx="${CSS.escape(w)}"]`);
-          q?.focus();
-          q?.select();
-        });
+      clickAt(sx, sy, id);
     },
   );
+}
+/* a click picks the words there, or else the box */
+function clickAt(sx, sy, id = PL.scenes.thingAt(sx, sy)) {
+  const f = fxAt(sx, sy),
+    w = f ? null : PL.scenes.hit(sx, sy),
+    y = w && byId(w);
+  lastP = [sx, sy];
+  if (y && isCap(y) && !E.adv) EA.adv();
+  const pick = f ? f.id : y && !(isCap(y) && E.lock.cap) ? w : id ? id : null;
+  select(pick);
+  if (pick && pick === w)
+    requestAnimationFrame(() => {
+      const q = $(`[data-sx="${CSS.escape(w)}"]`);
+      q?.focus();
+      q?.select();
+    });
 }
 
 document.addEventListener("pointerdown", (e) => {
@@ -1649,6 +1667,9 @@ document.addEventListener("pointerdown", (e) => {
     ae.blur();
     if (!T.isConnected) T = document.elementFromPoint(e.clientX, e.clientY) || document.body;
   } /* a typed time belongs to the item it was typed for */
+  const scr = T.closest("#scr") && !T.closest("#pwait") && !E.playing && $("#scr").getBoundingClientRect(),
+    at = scr && [(e.clientX - scr.left) / W0, (e.clientY - scr.top) / W0];
+  if (at && (e.shiftKey || e.metaKey || e.ctrlKey)) return pressMany(e, ...at);
   const h = T.closest("[data-h]");
   if (h?.dataset.h === "sz") return dragSize(e);
   if (h) {
@@ -1793,16 +1814,15 @@ document.addEventListener("pointerdown", (e) => {
   }
   if (T.closest("#scr") && !T.closest("#pwait")) {
     if (E.playing) return setPlay(false);
-    const r = $("#scr").getBoundingClientRect(),
-      sx = (e.clientX - r.left) / W0,
-      sy = (e.clientY - r.top) / W0;
+    const [sx, sy] = at;
+    if (pressMany(e, sx, sy)) return;
     const x = fxAt(sx, sy);
     if (x) {
       e.preventDefault();
       return select(x.id);
     }
     pressScene(e, sx, sy);
-  } else if (T.closest("#pv") && E.sel) select(null);
+  } else if (T.closest("#pv") && (E.sel || several())) select(null);
 });
 /* the words or the box under the mouse get a thin frame, so it is clear what can be clicked or moved */
 document.addEventListener("pointermove", (e) => {
@@ -1964,7 +1984,7 @@ document.addEventListener("keydown", (e) => {
   if (e.target.type === "range") return;
   if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
     e.preventDefault();
-    if (e.altKey && cur()?.type === "pos") return push(e.key === "ArrowLeft" ? -2 : 2, 0);
+    if (e.altKey && (several() || cur()?.type === "pos")) return push(e.key === "ArrowLeft" ? -2 : 2, 0);
     if (e.altKey && cur()?.type === "say") return nudge((e.key === "ArrowLeft" ? -1 : 1) / 30);
     if (E.playing) setPlay(false);
     return seekG(gt() + (e.key === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 1 : 1 / 30));
