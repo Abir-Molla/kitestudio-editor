@@ -1,0 +1,42 @@
+<template id="short-template"><div id="root" data-composition-id="short" data-width="540" data-height="960">
+  <style>@font-face{font-family:'Inter';src:url('assets/fonts/Inter-700.woff2') format('woff2');font-weight:700;font-display:block}#root{position:relative;width:540px;height:960px;background:linear-gradient(#12305A,#0B1F3A);overflow:hidden;font-family:'Inter',sans-serif;color:#fff}
+    #title{position:absolute;left:40px;top:60px;width:460px;font-size:40px;font-weight:700;text-align:center}
+    #card{position:absolute;left:20px;top:260px;width:500px;height:281px;border-radius:14px;overflow:hidden;background:#000}
+    #card video{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover}
+    #mk{position:absolute;left:60px;top:40px;width:120px;height:60px;border:4px solid #E5484D}
+    .cap{position:absolute;left:0;top:640px;width:540px;text-align:center;font-size:30px;font-weight:700}.cap i{font-style:normal;padding:2px 6px;border-radius:6px}</style>
+  <h1 id="title">A sample video</h1>
+  <div id="card">
+    <video id="v0" class="clip" src="assets/footage.mp4" data-start="0" data-duration="3" data-media-start="0" data-track-index="10" muted playsinline></video>
+    <video id="v1" class="clip" src="assets/footage.mp4" data-start="3" data-duration="3" data-media-start="4" data-track-index="11" muted playsinline></video>
+    <div id="mk"></div>
+  </div>
+  <div id="c0" class="clip cap" data-start="0" data-duration="1.5" data-track-index="20"><i id="w0">One</i> <i id="w1">phrase</i></div>
+  <div id="c1" class="clip cap" data-start="1.5" data-duration="1.5" data-track-index="20"><i id="w2">Two</i> <i id="w3">phrases</i></div>
+  <div id="c2" class="clip cap" data-start="3" data-duration="1.5" data-track-index="20"><i id="w4">Three</i> <i id="w5">phrases</i></div>
+  <div id="c3" class="clip cap" data-start="4.5" data-duration="1.5" data-track-index="20"><i id="w6">Four</i> <i id="w7">phrases</i></div>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+  <script>
+    window.__timelines=window.__timelines||{};
+    const tl=gsap.timeline({paused:true});
+    tl.from("#title",{y:-60,opacity:0,duration:0.5},0.1);
+    tl.to("#card",{top:300,height:260,duration:0.4,ease:"power2.inOut"},3);
+    tl.fromTo("#w0",{backgroundColor:"rgba(30,107,255,0)"},{backgroundColor:"rgba(30,107,255,1)",duration:0.08},0.050);
+    tl.to("#w0",{backgroundColor:"rgba(30,107,255,0)",duration:0.08},0.650);
+    tl.fromTo("#w1",{backgroundColor:"rgba(30,107,255,0)"},{backgroundColor:"rgba(30,107,255,1)",duration:0.08},0.800);
+    tl.to("#w1",{backgroundColor:"rgba(30,107,255,0)",duration:0.08},1.400);
+    tl.fromTo("#w2",{backgroundColor:"rgba(30,107,255,0)"},{backgroundColor:"rgba(30,107,255,1)",duration:0.08},1.550);
+    tl.to("#w2",{backgroundColor:"rgba(30,107,255,0)",duration:0.08},2.150);
+    tl.fromTo("#w3",{backgroundColor:"rgba(30,107,255,0)"},{backgroundColor:"rgba(30,107,255,1)",duration:0.08},2.300);
+    tl.to("#w3",{backgroundColor:"rgba(30,107,255,0)",duration:0.08},2.900);
+    tl.fromTo("#w4",{backgroundColor:"rgba(30,107,255,0)"},{backgroundColor:"rgba(30,107,255,1)",duration:0.08},3.050);
+    tl.to("#w4",{backgroundColor:"rgba(30,107,255,0)",duration:0.08},3.650);
+    tl.fromTo("#w5",{backgroundColor:"rgba(30,107,255,0)"},{backgroundColor:"rgba(30,107,255,1)",duration:0.08},3.800);
+    tl.to("#w5",{backgroundColor:"rgba(30,107,255,0)",duration:0.08},4.400);
+    tl.fromTo("#w6",{backgroundColor:"rgba(30,107,255,0)"},{backgroundColor:"rgba(30,107,255,1)",duration:0.08},4.550);
+    tl.to("#w6",{backgroundColor:"rgba(30,107,255,0)",duration:0.08},5.150);
+    tl.fromTo("#w7",{backgroundColor:"rgba(30,107,255,0)"},{backgroundColor:"rgba(30,107,255,1)",duration:0.08},5.300);
+    tl.to("#w7",{backgroundColor:"rgba(30,107,255,0)",duration:0.08},5.900);
+    window.__timelines["short"]=tl;
+  </script>
+</div></template>

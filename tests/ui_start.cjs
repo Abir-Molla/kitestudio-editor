@@ -1,0 +1,123 @@
+/* the first start: nothing chosen yet, a folder that cannot be used, one that can, a program that is missing.
+   Usage: node tests/ui_start.cjs [pictures folder] */
+const { chromium } = require("playwright-core"),
+  fs = require("fs"),
+  os = require("os"),
+  path = require("path"),
+  { spawn, execFileSync: run } = require("child_process");
+const APP = path.join(__dirname, ".."),
+  PORT = +process.env.PORT || 4404,
+  shots = process.argv[2];
+const T = fs.realpathSync(fs.mkdtempSync(os.tmpdir() + "/kitestudio-start-"));
+fs.mkdirSync(T + "/HyperFrames");
+fs.mkdirSync(T + "/bin");
+if (shots) fs.mkdirSync(shots, { recursive: true });
+run("cp", ["-R", __dirname + "/sample", T + "/HyperFrames/sample"]);
+run("cp", ["-R", __dirname + "/sample", T + "/HyperFrames/with space"]);
+let n = 0,
+  bad = 0;
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const ok = (name, c, more = "") => {
+  n++;
+  if (c) return;
+  bad++;
+  console.log("FAIL", name, String(more).slice(0, 400));
+};
+(async () => {
+  const env = { ...process.env, HOME: T, KITESTUDIO_HOME: T + "/home" };
+  delete env.KITESTUDIO_FOLDERS;
+  const srv = spawn("python3", [APP + "/server.py", PORT], { env, stdio: "ignore" });
+  for (let i = 0; i < 80; i++)
+    try {
+      await fetch(`http://localhost:${PORT}/api/projects`);
+      break;
+    } catch (e) {
+      await wait(100);
+    }
+  const b = await chromium.launch({ channel: "chrome", headless: true }),
+    p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage(),
+    errs = [];
+  p.setDefaultTimeout(9000);
+  p.on("pageerror", (e) => errs.push(e.message));
+  const text = () => p.locator("body").innerText(),
+    pic = async (k) => shots && p.screenshot({ path: `${shots}/${k}.png` });
+  const each = async (k) => {
+    for (const [w, h] of [
+      [390, 844],
+      [820, 1180],
+      [1440, 900],
+    ])
+      for (const c of ["light", "dark"]) {
+        await p.setViewportSize({ width: w, height: h });
+        await p.emulateMedia({ colorScheme: c });
+        await wait(120);
+        ok(`${k}: nothing sticks out ${w} ${c}`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        await pic(`${k}-${w}-${c}`);
+      }
+    await p.emulateMedia({ colorScheme: "light" });
+  };
+  try {
+    await p.goto(`http://localhost:${PORT}/`);
+    await p.getByText("Where are your HyperFrames projects?").waitFor();
+    await each("empty");
+    await p.getByText("Choose a folder").click();
+    await p.locator("#fpath").fill("/no/such/place");
+    await p.getByText("Add", { exact: true }).click();
+    await p.locator('[role="alert"]').waitFor();
+    ok("says why a folder cannot be used", /no folder/.test(await p.locator('[role="alert"]').innerText()));
+    ok("and keeps what was typed", (await p.locator("#fpath").inputValue()) === "/no/such/place");
+    ok("a likely folder is offered", (await p.locator('[data-a="fadd"]').innerText()).includes("HyperFrames"));
+    ok(
+      "the drawer holds all of it",
+      await p.evaluate(() => {
+        const d = document.querySelector(".drawer .db");
+        return d.scrollWidth <= d.clientWidth;
+      }),
+    );
+    await each("folders");
+    await p.locator('[data-a="fadd"]').click();
+    await p.locator("#plist a.r").waitFor();
+    ok("its projects are there", (await p.locator("#plist a.r").count()) === 1);
+    ok("the one with a space is named", /with space/.test(await text()), await text());
+    ok("and it is remembered", JSON.parse(fs.readFileSync(T + "/home/settings.json")).folders.join() === T + "/HyperFrames");
+    await p.locator('[data-a="fdel"]').click();
+    await p.getByText("Where are your HyperFrames projects?").waitFor();
+    ok("taken off the list, nothing deleted", fs.existsSync(T + "/HyperFrames/sample/index.html"));
+    for (const [h, o] of [
+      [`evil.test:${PORT}`, 403],
+      [`localhost:${PORT}`, 200],
+    ]) {
+      const st = await new Promise((r) =>
+        require("http").get({ port: PORT, path: "/api/projects", headers: { Host: h } }, (q) => (q.resume(), r(q.statusCode))),
+      );
+      ok("asked as " + h, st === o, st);
+    }
+    const st = await new Promise((r) => {
+      const q = require("http").request(
+        {
+          port: PORT,
+          method: "POST",
+          path: "/api/folders",
+          headers: { Host: `localhost:${PORT}`, Origin: "https://evil.test", "Content-Type": "application/json" },
+        },
+        (a) => (a.resume(), r(a.statusCode)),
+      );
+      q.end("{}");
+    });
+    ok("another website may not change anything", st === 403, st);
+  } catch (e) {
+    bad++;
+    console.log("STOPPED", e.message.slice(0, 600));
+    await pic("stopped");
+  }
+  if (errs.length) {
+    bad++;
+    console.log("FAIL page errors", errs.slice(0, 4));
+  }
+  console.log(bad ? `${bad} of ${n} failed` : `${n} checks OK`);
+  await b.close();
+  srv.kill();
+  await wait(200);
+  fs.rmSync(T, { recursive: true, force: true });
+  process.exit(bad ? 1 : 0);
+})();

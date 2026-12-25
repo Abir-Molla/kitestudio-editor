@@ -1,0 +1,416 @@
+"""Reading a project, its edits, and the copy that is rendered. A small made-up project, no Chrome and no render."""
+import json, os, re, shutil, subprocess, sys, tempfile, unittest
+from pathlib import Path
+from unittest import mock
+T = Path(os.path.realpath(tempfile.mkdtemp(prefix="kitestudio-")))
+R, R2 = (T / "root", T / "other")
+[d.mkdir() for d in (R, R2)]
+os.environ.update(KITESTUDIO_HOME=str(T / "home"), KITESTUDIO_FOLDERS=f"{R}:{R2}")
+A = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(A))
+import config, edits, project, server
+C = config.CACHE
+SAMPLE = A / "tests/sample"
+project.strip = lambda *a: None
+
+
+def tearDownModule():
+    shutil.rmtree(T)
+
+
+class Project(unittest.TestCase):
+
+    def setUp(self):
+        for d in (R, R2):
+            [shutil.rmtree(x) for x in d.iterdir()]
+        self.P = R / "my-motion"
+        shutil.copytree(SAMPLE, self.P)
+        server.JOBS.clear()
+        project.prepare("my-motion")
+        self.M = json.loads((C / "my-motion/model.json").read_text())
+
+    def was(self):
+        return {str(f.relative_to(self.P)): f.read_bytes() for f in self.P.rglob("*") if f.is_file()}
+
+    def el(self, scene, bit):
+        s = next((s for s in self.M["scenes"] if s["id"] == scene))
+        inner = project.split((self.P / s["file"]).read_text())[1]
+        tags = [
+            t
+            for t in project.mt.TAGS.split(inner)[1::2] if project.mt.OPEN.match(t) and (not re.match(r"<(style|script)\b", t))
+        ]
+        return next((i for i, t in enumerate(tags) if bit in t))
+
+    def send(self, items):
+        st = server.state(self.P)
+        return server.write_edits(self.P, {"rev": st["rev"], "key": self.M["key"][0], "items": items})
+
+    def test_what_it_reads(self):
+        M = self.M
+        self.assertEqual(
+            (M["size"], M["total"], [s["id"] for s in M["scenes"]]), ([1280, 720], 6.0, ["main~", "side"])
+        )
+        self.assertEqual([t[1] for t in M["scenes"][0]["texts"]], ["Hello & welcome", "Only from three to five"])
+        self.assertEqual(M["xsound"][0][:4], ["assets/beep.wav", 1.0, .4, .5])
+        p = (C / "my-motion/pages/main~.html").read_text()
+        self.assertIn('/web/gsap.min.js', p)
+        self.assertIn('id="sc-side"', p)
+        self.assertNotIn("<audio", p)
+        self.assertNotIn("cdn.jsdelivr", p)
+
+    def test_opening_writes_nothing(self):
+        a = self.was()
+        server.state(self.P)
+        project.prepare("my-motion")
+        server.projects()
+        self.assertEqual(a, self.was())
+
+    def test_lists(self):
+        shutil.copytree(SAMPLE, R2 / "older-one")
+        (R2 / "no-motion").mkdir()
+        shutil.copytree(SAMPLE, R2 / "with space")
+        shutil.copytree(SAMPLE, R2 / "my-motion")
+        d = server.projects()
+        self.assertEqual(
+            ({p["name"] for p in d["projects"]}, sorted(d["skipped"])),
+            ({"my-motion", "older-one"}, ["my-motion", "with space"])
+        )
+        for bad in ("../my-motion", "my-motion/..", "", ".", "nothing"):
+            self.assertIsNone(project.find(bad))
+
+    def test_edits_and_the_copy(self):
+        n, k = (self.el("side", 'id="c1"'), self.el("main~", 'id="late"'))
+        a = self.was()
+        snd = self.M["xsound"][0][4]
+        t = lambda s, w: next(
+            (q[0] for q in next((x for x in self.M["scenes"] if x["id"] == s))["texts"] if q[1] == w)
+        )
+        its = [
+            {
+                "id": f"pos/side/{n}", "type": "pos", "a": 1, "b": 6, "dx": 30, "dy": -10, "s": 1.5,
+                "fill": "#0E8F54", "copies": [{"dx": 200, "dy": 0, "words": {"0": "Second"}}]
+            },
+            {"id": f"pos/main~/{k}", "type": "pos", "a": 0, "b": 6, "dx": 0, "dy": 0, "hide": True},
+            {
+                "id": f"stext/main~/{t('main~', 'Hello & welcome')}", "type": "stext", "text": "Hi <you>", "a": 0,
+                "b": 6
+            },
+            {"id": snd, "type": "loud", "vol": .5, "a": 1, "b": 1.4}
+        ]
+        self.assertEqual(self.send(its)["problems"], {})
+        b = self.was()
+        self.assertEqual(set(b) - set(a), {"edits.json"})
+        self.assertTrue(all((b[f] == a[f] for f in a)))
+        st = server.state(self.P)
+        self.assertEqual((len([x for x in st["items"] if x["type"] != "stext"]), st["stale"]), (3, []))
+        project.bake(self.P, json.loads((self.P / "edits.json").read_text()), T / "out")
+        i, s = ((T / "out/index.html").read_text(), (T / "out/compositions/side.html").read_text())
+        self.assertIn("Hi &lt;you&gt;", i)
+        self.assertIn('data-volume="0.25"', i)
+        self.assertRegex(i, r'id="late"[^>]*visibility:hidden!important')
+        self.assertIn("cdn.jsdelivr", i)
+        self.assertEqual(s.count('id="c1"'), 2)
+        self.assertIn("Second", s)
+        self.assertIn('data-hc-size="1.5"', s)
+        self.assertIn("background:#0E8F54!important", s)
+        self.assertLess(s.index('__timelines["side"] = tl'), s.index("data-hc-size]"))
+        self.assertFalse((T / "out/edits.json").exists())
+        self.assertEqual(s.count("<script"), 1)
+        self.assertEqual({f: self.was()[f] for f in a}, a)
+        for bad in (
+            {"id": "h1", "type": "speed", "a": 1, "b": 2},
+            {"id": "h1", "type": "sound", "a": 1, "b": 1.1, "snd": "../beep", "vol": 1},
+            {"id": "h1", "type": "zoom", "a": 1, "b": 2, "rect": [0, 0, 50, 50]}
+        ):
+            with self.assertRaises(server.Bad):
+                self.send(its + [{**bad, "src": "user"}])
+
+    def test_added_things(self):
+        """a box, a zoom, a cut and a sound"""
+        x = lambda i, t, a, b, **k: {"id": i, "type": t, "src": "user", "a": a, "b": b, **k}
+        a = self.was()
+        its = [
+            x("e-1", "box", 1, 2, rect=[10, 10, 50, 50], look="box"),
+            x("e-2", "zoom", 2, 3, rect=[100, 100, 640, 360]), x("e-3", "cut", 4, 4.5),
+            x("e-4", "sound", 1, 1.1, snd="pop", vol=.5)
+        ]
+        self.assertEqual(self.send(its)["problems"], {})
+        st = server.state(self.P)
+        self.assertEqual(
+            (sorted((q["type"] for q in st["items"] if q["src"] == "user")), st["stale"]),
+            (["box", "cut", "sound", "zoom"], [])
+        )
+        E = project.bake(self.P, json.loads((self.P / "edits.json").read_text()), T / "out")
+        i = (T / "out/index.html").read_text()
+        self.assertEqual([tuple(c) for c in E.cuts], [(4, 4.5)])
+        self.assertIn('id="edl"', i)
+        self.assertIn("HCZoom(", i)
+        self.assertIn('src="assets/sfx/pop.wav"', i)
+        self.assertTrue((T / "out/assets/sfx/pop.wav").is_file())
+        self.assertTrue((T / "out" / project.FONTS / "Inter-900.woff2").is_file())
+        self.assertEqual({f: self.was()[f] for f in a}, a)
+
+    def test_a_voice(self):
+        """the voice in phrases, each with its caption; one moved with its caption, one turned off; the captions of the finished file"""
+        P = R / "a-voice"
+        shutil.copytree(A / "tests/vertical", P)
+        try:
+            M = project.model(P, project.read(P))
+            L = M["xlines"]
+            self.assertEqual([l["text"] for l in L], ["One phrase", "Two phrases", "Three phrases", "Four phrases"])
+            self.assertEqual([c["text"] for c in M["hfcaps"]], [l["text"] for l in L])
+            self.assertEqual([s[4] for s in M["xsound"]], ["loud/whoosh/0"])
+            data = {
+                "version": 1, "project": "a-voice", "add": [], "remove": [],
+                "change": [
+                    {"id": L[1]["id"], "was": L[1]["sig"], "by": .2}, {"id": L[3]["v"], "was": L[3]["sig"], "vol": 0}
+                ]
+            }
+            g = T / "short-out"
+            shutil.rmtree(g, ignore_errors=True)
+            E = project.bake(P, data, g)
+            self.assertEqual(E.stale, [])
+            i, s = ((g / "index.html").read_text(), (g / "compositions/short.html").read_text())
+            self.assertEqual(i.count('src="assets/voice.wav"'), 4)
+            self.assertEqual(i.count('data-volume="0"'), 1)
+            self.assertRegex(s, r'id="c1"[^>]*data-start="1\.700"')
+            self.assertRegex(s, r'id="c0"[^>]*data-start="0"')
+            self.assertIn("00:00:01,700 -->", project.subtitles(P, data))
+        finally:
+            shutil.rmtree(P, ignore_errors=True)
+
+    def test_as_loud_as_the_first_video(self):
+        """the first video was made louder after its render; the edited one must not come out quieter"""
+
+        def tone(f, vol):
+            f.parent.mkdir(exist_ok=True)
+            subprocess.run(
+                [
+                    "ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "color=c=navy:s=64x64:r=10:d=6", "-f",
+                    "lavfi", "-i", f"sine=f=500:r=48000:d=6,volume={vol}dB", "-c:v", "libx264", "-c:a", "aac",
+                    "-shortest", str(f)
+                ],
+                check=True
+            )
+        # no first video: left as it is
+        new = self.P / "new.mp4"
+        tone(new, -6)
+        shutil.rmtree(self.P / "out", ignore_errors=True)
+        self.assertIsNone(project.level(self.P, new))
+        # the raw mix is not the first video
+        tone(self.P / "out/raw.mp4", -30)
+        self.assertIsNone(project.level(self.P, new))
+        tone(self.P / "out/first.mp4", 2)
+        q = project.level(self.P, new)
+        self.assertGreater(project.loudness(self.P / "out/first.mp4") - project.loudness(new), 5)
+        subprocess.run([str(x) for x in q[1]], check=True)
+        self.assertAlmostEqual(project.loudness(q[0]), project.loudness(self.P / "out/first.mp4"), delta=.6)
+        q[0].replace(new)
+        self.assertIsNone(project.level(self.P, new))
+
+    def test_no_edits_is_the_same_project(self):
+        project.bake(self.P, {"version": 1, "add": [], "change": [], "remove": []}, T / "out")
+        self.assertEqual(
+            {str(f.relative_to(T / "out")): f.read_bytes() for f in (T / "out").rglob("*") if f.is_file()}, self.was()
+        )
+
+    def test_links_in_a_project(self):
+        """folders of a project can be links: the copy works, and nothing is ever written through them"""
+        P = self.P.resolve()
+        far = T / "far"
+        shutil.rmtree(far, ignore_errors=True)
+        far.mkdir()
+        (P / "compositions").rename(P / "comps")
+        (P / "compositions").symlink_to(P / "comps")
+        (P / "assets").rename(far / "assets")
+        (P / "assets").symlink_to(far / "assets")
+        a = (P / "comps/side.html").read_bytes()
+        n = self.el("side", 'id="c1"')
+        self.send([{"id": f"pos/side/{n}", "type": "pos", "a": 1, "b": 6, "dx": 9, "dy": 9}])
+        g = T / "deep/er/out"
+        data = json.loads((P / "edits.json").read_text())
+        project.bake(self.P, data, g)
+        self.assertEqual((P / "comps/side.html").read_bytes(), a)
+        self.assertIn("offset-path", (g / "compositions/side.html").read_text())
+        self.assertTrue((g / "assets/beep.wav").is_file())
+        (P / "index.html").rename(far / "index.html")
+        (P / "index.html").symlink_to(far / "index.html")
+        a = (far / "index.html").read_bytes()
+        with self.assertRaises(project.No):
+            project.bake(self.P, data, g)
+        self.assertEqual((far / "index.html").read_bytes(), a)
+
+    def test_another_drive_is_never_touched(self):
+        """macOS holds an app at a drive it may not use yet: one such link must not hold up the list"""
+        vol = T / "vol"
+        shutil.rmtree(vol, ignore_errors=True)
+        (vol / "out").mkdir(parents=True)
+        shutil.copytree(self.P, vol / "proj")
+        (vol / "out/old.mp4").write_bytes(b"x")
+        l = self.P.parent / "hf-far"
+        l.symlink_to(vol / "proj")
+        try:
+            self.assertIn("hf-far", [p.name for p in project.all_()[0]])
+            with mock.patch.object(project, "FAR", str(vol)):
+                self.assertNotIn("hf-far", [p.name for p in project.all_()[0]])
+                self.assertIsNone(project.find("hf-far"))
+                shutil.rmtree(self.P / "out", ignore_errors=True)
+                (self.P / "out").symlink_to(vol / "out")
+                self.assertIsNone(project.finished(self.P))
+                self.assertEqual(project.made(self.P), self.P / f"edited/{self.P.name}-edited.mp4")
+                project.made(self.P).parent.mkdir()
+                project.made(self.P).write_bytes(b"x")
+                self.assertEqual(project.finished(self.P), project.made(self.P))
+        finally:
+            l.unlink()
+
+    def test_the_project_changed(self):
+        n = self.el("side", 'id="c1"')
+        self.send([{"id": f"pos/side/{n}", "type": "pos", "a": 1, "b": 6, "dx": 5, "dy": 5}])
+        f = self.P / "compositions/side.html"
+        f.write_text(f.read_text().replace('class="card" id="c1"', 'class="card new" id="c1"'))
+        self.assertFalse(project.ready("my-motion"))
+        with self.assertRaises(server.Bad):
+            self.send([])
+        project.prepare("my-motion")
+        self.M = json.loads((C / "my-motion/model.json").read_text())
+        st = server.state(self.P)
+        self.assertEqual([x["check"] for x in st["stale"]], ["This box was changed in the project"])
+
+    def test_what_it_cannot_open(self):
+        for old, new, why in (
+            ('data-width="1280"', "", "size"), ("compositions/side.html", "compositions/gone.html", "missing"),
+            ("<script>\n", '<script type="module">\n', "module")
+        ):
+            f = self.P / "index.html"
+            was = f.read_text()
+            f.write_text(was.replace(old, new))
+            self.assertRaisesRegex(project.No, why, project.read, self.P)
+            f.write_text(was)
+        g = self.P / "compositions/side.html"
+        g.write_text(g.read_text().replace('id="ls"', 'id="ls" data-composition-src="x.html"'))
+        self.assertRaisesRegex(project.No, "inside", project.read, self.P)
+
+    def test_fonts(self):
+        css, no = project.fonts(
+            "<style>@font-face{font-family:'Own';src:url(a)} a{font-family:Own,Arial,sans-serif} b{font:800 38px/1.2 Menlo,monospace} c{font-family:'Poppins', sans-serif}</style><p style=\"font-family:&quot;Courier New&quot;\">"
+        )
+        self.assertEqual(sorted(set(re.findall("font-family:'([^']+)'", css))), ["Arial", "Courier New", "Menlo"])
+        self.assertEqual(no, ["Poppins"])
+        self.assertIn("JetBrainsMono-700", css)
+        self.assertIn("Inter-900", css)
+        self.assertEqual(project.fonts("<style>a{font-family:var(--f),sans-serif;font:inherit}</style>"), ("", []))
+        self.assertEqual(self.M["fonts"], [])
+        self.assertIn(
+            "font-family:'Arial'",
+            (C / "my-motion/pages/side.html").read_text() + (C / "my-motion/pages/main~.html").read_text()
+        )
+        for v in project.OWN.values():
+            [self.assertTrue((A / f"web/fonts/{v[0]}-{f}.woff2").is_file()) for f, _ in v[2]]
+
+    def test_missing_files(self):
+        (self.P / "assets/beep.wav").unlink()
+        self.assertEqual(project.missing(self.P), ["assets/beep.wav"])
+
+    def test_version_and_finished(self):
+        self.assertEqual(project.renderer(self.P), ("0.8.227", 30))
+        self.assertIsNone(project.finished(self.P))
+        (self.P / "out").mkdir()
+        (self.P / "out/my-motion.mp4").write_text("x")
+        self.assertEqual(project.finished(self.P).name, "my-motion.mp4")
+        project.made(self.P).write_text("y")
+        self.assertEqual(project.finished(self.P).name, "my-motion-edited.mp4")
+
+    def test_folders(self):
+        """the folders that are chosen in the app, and what is said when one cannot be used"""
+        with mock.patch.dict(os.environ):
+            del os.environ["KITESTUDIO_FOLDERS"]
+            self.assertEqual(config.folders(), [])
+            d = server.projects()
+            self.assertEqual((d["projects"], d["folders"]), ([], []))
+            for bad in ("", "here", str(T / "gone"), str(Path.home()), "/"):
+                self.assertRaises(config.No, config.add, bad)
+            config.add(str(R))
+            config.add(str(R))
+            config.add(str(self.P))
+            self.assertEqual(config.folders(), [R, self.P])
+            self.assertEqual([p["name"] for p in server.projects()["projects"]], ["my-motion"])
+            config.remove(str(R))
+            self.assertEqual(project.find("my-motion"), self.P)
+            config.remove(str(self.P))
+        self.assertRaises(config.No, config.add, str(T))
+
+    def test_notes_versions_and_a_damaged_file(self):
+        n = self.el("side", 'id="c1"')
+        it = {"id": f"pos/side/{n}", "type": "pos", "a": 1, "b": 6, "dx": 5, "dy": 5}
+        self.send([it])
+        server.add_version(self.P, "One")
+        self.send([])
+        self.assertEqual(server.state(self.P)["rev"] == "none", False)
+        v = server.versions(self.P)
+        self.assertEqual((v[0]["name"], v[0]["count"]), ("One", 1))
+        st = server.restore(self.P, v[0]["id"], {"rev": server.rev(self.P), "key": self.M["key"][0]})
+        self.assertEqual([x["dx"] for x in st["items"] if x["type"] == "pos"], [5])
+        self.assertEqual(len(server.versions(self.P)), 2)
+        with self.assertRaises(server.Bad):
+            server.write_edits(self.P, {"rev": "other", "key": self.M["key"][0], "items": []})
+        (self.P / "edits.json").write_text("{")
+        st = server.state(self.P)
+        self.assertTrue(st["broken"])
+
+
+class Parity(unittest.TestCase):
+    """web/engine.js and the Python must say the same"""
+
+    def js(self, code, *a):
+        return json.loads(
+            subprocess.run(
+                [
+                    "node", "-e",
+                    f"const E=require({json.dumps(str(A / 'web/engine.js'))}),a=JSON.parse(process.argv[1]);console.log(JSON.stringify({code}))",
+                    json.dumps(a)
+                ],
+                capture_output=True, text=True, check=True
+            ).stdout
+        )
+
+    def test_cuts(self):
+        cuts = [(1, 2), (1.5, 2.25), (4, 4.5)]
+        add = [
+            {"id": f"e{n}", "type": "cut", "start": edits.anchor("cut", a), "end": edits.anchor("cut", b)}
+            for n, (a, b) in enumerate(cuts)
+        ]
+        E = edits.Edits(A, {"add": add}, 6.0)
+        at = [0, .5, 1, 1.7, 2.2, 3, 4.2, 5, 6]
+        self.assertEqual(
+            self.js(
+                "(w=>a[1].map(t=>+w.warp(t).toFixed(3)))(E.warper(a[0],6))",
+                [{"type": "cut", "a": a, "b": b} for a, b in cuts], at
+            ),
+            [E.warp(t) for t in at]
+        )
+
+    def test_captions(self):
+        caps = [{"a": .2, "b": 1}, {"a": 1.1, "b": 2}, {"a": 2.1, "b": 3}]
+        lines = [{"p": [0, 1.05]}, {"p": [1.05, 2.05]}, {"p": [2.05, 3.1]}]
+        for by in ({}, {1: .3}, {0: .2, 2: -.4}):
+            self.assertEqual(
+                self.js("E.captionTimes(...a)", caps, lines, by),
+                {str(k): list(v) for k, v in project.caps_at(caps, lines, by).items()}
+            )
+
+    def test_what_is_drawn(self):
+        for n, x in enumerate(
+            (
+                {"type": "box", "rect": [1, 2, 3, 4], "look": "circle"}, {"type": "arrow", "pts": [10, 20, 300, 400]},
+                {"type": "text", "x": 5, "y": 6, "text": "a < b", "look": "third"},
+                {"type": "blur", "rect": [1, 2, 3, 4], "strength": 9},
+                {"type": "cover", "rect": [1, 2, 3, 4], "color": "#112233"}
+            )
+        ):
+            self.assertEqual(
+                self.js("E.draw(a[0],a[1])", {**x, "a": 1, "b": 3}, n)[0].strip(),
+                edits.draw({**x, "a": 1, "b": 3}, n)[0].strip()
+            )
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,5 @@
+{
+  "name": "sample",
+  "private": true,
+  "scripts": { "render": "npx --yes hyperframes@0.8.227 render" }
+}

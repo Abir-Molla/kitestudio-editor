@@ -1,0 +1,394 @@
+/* a vertical video with a voice and captions in the editor, used with a real mouse and keyboard, on throw-away clones of vertical. Usage: node tests/ui_vertical.cjs [pictures folder] */
+const { chromium } = require("playwright-core"),
+  fs = require("fs"),
+  os = require("os"),
+  path = require("path"),
+  { execFileSync: run, spawn } = require("child_process");
+const APP = path.join(__dirname, ".."),
+  PORT = +process.env.PORT || 4403,
+  shots = process.argv[2],
+  T = fs.realpathSync(fs.mkdtempSync(os.tmpdir() + "/kitestudio-uiv-")),
+  N = "vertical",
+  P = `${T}/root/${N}`;
+for (const d of ["root", "cache", "bin"]) fs.mkdirSync(`${T}/${d}`);
+run("cp", ["-R", __dirname + "/vertical", P]);
+if (shots) fs.mkdirSync(shots, { recursive: true });
+/* a stand-in for the renderer (the real one is checked by match.py); the app takes the cut out of its file itself */
+fs.writeFileSync(
+  T + "/bin/npx",
+  `#!/bin/bash\nwhile [ $# -gt 0 ]; do case $1 in -o) O=$2;; esac; shift; done\nexec ffmpeg -v error -y -f lavfi -i testsrc2=s=540x960:d=8:r=30 -f lavfi -i sine=d=8 -pix_fmt yuv420p "$O"\n`,
+  { mode: 0o755 },
+);
+let n = 0,
+  bad = 0;
+const ok = (name, c, more = "") => {
+    n++;
+    if (!c) {
+      bad++;
+      console.log("FAIL", name, String(typeof more === "string" ? more : JSON.stringify(more)).slice(0, 500));
+    }
+  },
+  wait = (ms) => new Promise((r) => setTimeout(r, ms)),
+  J = (f) => JSON.parse(fs.readFileSync(f)),
+  near = (a, b, d = 2) => Math.abs(a - b) <= d;
+(async () => {
+  const srv = spawn("python3", [APP + "/server.py", PORT], {
+    env: { ...process.env, KITESTUDIO_FOLDERS: T + "/root", KITESTUDIO_HOME: T, PATH: T + "/bin:" + process.env.PATH },
+    stdio: ["ignore", "ignore", "ignore"],
+  });
+  for (let i = 0; i < 80; i++) {
+    try {
+      await fetch(`http://localhost:${PORT}/api/projects`);
+      break;
+    } catch (e) {
+      await wait(100);
+    }
+  }
+  const b = await chromium.launch({ channel: "chrome", headless: true }),
+    cx = await b.newContext({
+      viewport: { width: 1440, height: 900 },
+      colorScheme: "light",
+      permissions: ["clipboard-read", "clipboard-write"],
+    }),
+    p = await cx.newPage(),
+    errs = [];
+  p.setDefaultTimeout(9000);
+  p.on("pageerror", (e) => errs.push(e.message));
+  p.on("console", (m) => m.type() === "error" && !/40[49]|ERR_CONNECTION/.test(m.text()) && errs.push(m.text()));
+  const ev = (f, a) => p.evaluate(f, a),
+    z = async () => {
+      await ev(() => PL.settled());
+      await wait(60);
+    },
+    pic = async (k) => shots && p.screenshot({ path: `${shots}/${k}.png` }),
+    saved = async () => {
+      await wait(80);
+      await p.waitForFunction(() => !dirty && !saving && !E.conflict);
+    },
+    file = () => J(`${P}/edits.json`),
+    go = async (g) => {
+      await ev((g) => {
+        select(null);
+        seekG(g);
+      }, g);
+      await z();
+    };
+  const open = async (v = "edit") => {
+    await p.goto(`http://localhost:${PORT}/#/p/${N}/${v}`);
+    await p.reload();
+    await p.waitForFunction(() => typeof PL !== "undefined" && PL && document.querySelector("#pwait")?.hidden, null, { timeout: 60000 });
+    await wait(300);
+  };
+  const at = async (x, y) =>
+      ev(
+        ([x, y]) => {
+          const r = document.querySelector("#scr").getBoundingClientRect();
+          return [r.x + x * W0, r.y + y * W0];
+        },
+        [x, y],
+      ),
+    drag = async (q, dx, dy = 0) => {
+      await p.mouse.move(...q);
+      await p.mouse.down();
+      await p.mouse.move(q[0] + dx / 2, q[1] + dy / 2, { steps: 4 });
+      await p.mouse.move(q[0] + dx, q[1] + dy, { steps: 4 });
+      await p.mouse.up();
+      await z();
+    };
+  const add = async (k, g) => {
+      await go(g);
+      await p.locator(`.ed [data-e=add][data-v=${k}]:visible`).first().click();
+      await z();
+      return ev(() => structuredClone(cur()));
+    },
+    cam = () =>
+      ev(() =>
+        PL.scenes.list
+          .map((s) => s.w.document.querySelector("[data-hc-cam]")?.style.transform)
+          .filter(Boolean)
+          .join(),
+      );
+  try {
+    await open();
+    ok(
+      "every row",
+      (await ev(() =>
+        lanes()
+          .map((l) => l[0])
+          .join(),
+      )) === "film,voice,sound,cap,zoom,mark,hide,text",
+      await ev(() =>
+        lanes()
+          .map((l) => l[0])
+          .join(),
+      ),
+    );
+    ok("the voice in phrases", (await p.locator(".cl.voice").count()) === 4);
+    ok("its lines on the left", (await p.locator(".edL [data-e=line]").count()) === 4);
+    await pic("open");
+    {
+      const r = await ev(() => {
+        const c = document.querySelector("[data-e=add][data-v=cut]").getBoundingClientRect(),
+          s = document.querySelector("[data-e=split]").getBoundingClientRect();
+        return [c.top, s.top, c.left - s.right];
+      });
+      ok("Cut stands beside Split at the timeline", near(r[0], r[1], 3) && Math.abs(r[2]) < 30, r);
+    }
+    /* zoom: inside the card, captions stay */
+    let x = await add("zoom", 1);
+    ok(
+      "zoom works in the card",
+      x.type === "zoom" &&
+        x.rect[0] >= 19 &&
+        x.rect[1] >= 259 &&
+        x.rect[0] + x.rect[2] <= 521 &&
+        x.rect[1] + x.rect[3] <= 542 &&
+        near(x.rect[2] / x.rect[3], 500 / 281, 0.02),
+      x.rect,
+    );
+    ok("says how close", (await p.locator("#insp").getByText("1.30x").count()) > 0);
+    {
+      const c = await at(x.rect[0] + x.rect[2] / 2, x.rect[1] + x.rect[3] / 2);
+      await drag(c, -60 * (await ev(() => W0)));
+      const r = await ev(() => cur().rect);
+      ok("the frame can be dragged", r[0] < x.rect[0] - 30, [x.rect, r]);
+    }
+    await p.keyboard.press("Escape");
+    const cap0 = await ev(() => {
+      const e = PL.scenes.list
+        .find((s) => s.id === "short")
+        .w.document.querySelector("#c1")
+        .getBoundingClientRect();
+      return [e.left, e.width];
+    });
+    await go(3);
+    ok("it moves the card", /scale\(1\.\d+\)/.test(await cam()), await cam());
+    await go(0.5);
+    ok("and nothing before it", !/scale/.test(await cam()), await cam());
+    /* box, arrow, blur, cover, text on the picture */
+    for (const [k, g] of [
+      ["box", 1.2],
+      ["arrow", 1.4],
+      ["blur", 1.6],
+      ["cover", 3.2],
+      ["label", 4],
+    ]) {
+      x = await add(k, g);
+      ok(k + " added", x && x.a === g && (await ev(() => !!PL.el(cur().id))), x);
+      const r =
+        x.rect ||
+        (x.pts
+          ? [Math.min(x.pts[0], x.pts[2]), Math.min(x.pts[1], x.pts[3]), Math.abs(x.pts[0] - x.pts[2]), Math.abs(x.pts[1] - x.pts[3])]
+          : [x.x, x.y, 1, 1]);
+      ok(k + " is inside the picture", r[0] >= 0 && r[1] >= 0 && r[0] + r[2] <= 540 && r[1] + r[3] <= 960, r);
+      await pic("add-" + k);
+    }
+    await p.locator("#ftx").fill("Look here");
+    await z();
+    ok("its words", (await ev(() => PL.el(cur().id).textContent)) === "Look here", await ev(() => cur()));
+    {
+      await go(1.35);
+      const bx = await ev(() => E.items.find((i) => i.type === "box" && i.src === "user")),
+        c = await at(bx.rect[0] + bx.rect[2] / 2, bx.rect[1] + bx.rect[3] / 2);
+      await p.mouse.click(...c);
+      ok("a click on the picture takes an added box first", (await ev(() => E.sel)) === bx.id);
+      await drag(c, 0, 150 * (await ev(() => W0)));
+      const r = await ev(() => cur().rect);
+      ok("and it can be dragged", near(r[1] - bx.rect[1], 150, 4), [bx.rect, r]);
+      await p.keyboard.press("Meta+z");
+      await z();
+      ok("undone", JSON.stringify(await ev((i) => byId(i).rect, bx.id)) === JSON.stringify(bx.rect));
+    }
+    /* a cut */
+    x = await add("cut", 3.4);
+    ok("a cut starts at the playhead and is short", x.a === 3.4 && x.b - x.a <= 1.01, x);
+    ok("the length after it", near(await ev(() => PL.outTotal()), 8 - (x.b - x.a), 0.02));
+    await go(3);
+    await ev(() => setPlay(true));
+    {
+      let in_ = false,
+        t = 0;
+      for (let i = 0; i < 24; i++) {
+        await wait(60);
+        t = await ev(() => E.g);
+        if (t > x.a + 0.1 && t < x.b - 0.05) in_ = true;
+      }
+      await ev(() => setPlay(false));
+      ok("playing jumps over it", !in_ && t > x.b, t);
+    }
+    /* the voice */
+    {
+      const v = p.locator(".cl.voice").nth(1),
+        r = await v.boundingBox(),
+        a = await ev(() => byId("say/voice/1").a);
+      await go(1.8);
+      const px = await ev(
+        () => document.querySelectorAll(".cl.voice")[1].getBoundingClientRect().width / (byId("say/voice/1").b - byId("say/voice/1").a),
+      );
+      await p.keyboard.down("Meta");
+      await drag([r.x + r.width / 2, r.y + r.height / 2], px * 0.25);
+      await p.keyboard.up("Meta");
+      const q = await ev(() => {
+        const x = byId("say/voice/1"),
+          c = M.hfcaps.findIndex((c) => c.text === "Two phrases"),
+          i = [...CAPT].find((q) => q[1].i === c)[0];
+        return [x.a, byId(i).a - M.hfcaps[c].a];
+      });
+      ok("a phrase is dragged in the timeline", q[0] - a > 0.1 && q[0] - a < 0.4, [a, q]);
+      ok("its caption goes with it", near(q[1], q[0] - a, 0.02), q);
+      await pic("voice");
+    }
+    await p.locator(".cl.voice").nth(3).click();
+    await p.keyboard.press("Delete");
+    await z();
+    ok("Delete turns a phrase off", (await p.locator(".cl.voice.off").count()) === 1);
+    await p.keyboard.press("Meta+z");
+    await z();
+    ok("and undo brings it back", (await p.locator(".cl.voice.off").count()) === 0);
+    await p.keyboard.press("Meta+Shift+z");
+    await z();
+    /* the words of a caption */
+    {
+      await go(0.5);
+      const c = await ev(() => {
+        const e = PL.scenes.list
+          .find((s) => s.id === "short")
+          .w.document.querySelector("#w0")
+          .getBoundingClientRect();
+        return [e.left + e.width / 2, e.top + e.height / 2];
+      });
+      await p.mouse.click(...(await at(...c)));
+      await z();
+      await p.locator("#insp [data-sx]").first().fill("First");
+      await z();
+      ok(
+        "the words of a caption",
+        (await ev(() => PL.scenes.list.find((s) => s.id === "short").w.document.querySelector("#w0").textContent)) === "First",
+      );
+      await p.keyboard.press("Escape");
+    }
+    /* a sound effect */
+    await go(5);
+    await p.locator(".tools [data-e=sounds]").click();
+    await p.locator("[data-e=addsnd]").first().waitFor();
+    ok("the sounds of the project are there", (await p.locator("[data-e=addsnd]").count()) === 1);
+    await p.locator("[data-e=addsnd]").first().click();
+    await z();
+    x = await ev(() => structuredClone(cur()));
+    ok("a sound is added", x?.type === "sound" && x.a === 5, x);
+    {
+      const r = await fetch(`http://localhost:${PORT}/hf/${N}/assets/sfx/${x.snd}.wav`);
+      ok("and can be heard", r.status === 200 && +r.headers.get("content-length") > 1000, r.status);
+    }
+    /* notes */
+    await go(2);
+    await p.locator("#insp textarea").first().fill("Make this bigger");
+    await p.locator("#insp").getByText("Add note", { exact: true }).click();
+    await wait(400);
+    ok("a note is saved", J(`${P}/review.json`).notes?.[0]?.text === "Make this bigger");
+    await p.locator("#insp").getByText("Copy", { exact: true }).first().click();
+    ok(
+      "and copied",
+      /Make this bigger/.test(await ev(() => navigator.clipboard.readText())),
+      await ev(() => navigator.clipboard.readText()),
+    );
+    await p.locator("#insp [data-e=ndel]").first().click();
+    await wait(400);
+    ok("and removed", J(`${P}/review.json`).notes.length === 0);
+    /* all of it in the file, and there again */
+    await saved();
+    {
+      const d = file(),
+        t = d.add
+          .map((q) => q.type)
+          .sort()
+          .join();
+      ok(
+        "everything is saved",
+        t === "arrow,blur,box,cover,cut,sound,text,zoom" &&
+          d.change.some((c) => c.id === "loud/voice--/3" && c.vol === 0) &&
+          d.change.some((c) => c.id === "say/voice/1") &&
+          d.change.some((c) => c.text === "First"),
+        d,
+      );
+    }
+    await open();
+    ok(
+      "there again after a restart",
+      (await ev(() => E.items.filter((i) => i.src === "user").length)) === 8 &&
+        (await p.locator(".cl.voice.off").count()) === 1 &&
+        (await ev(() => E.stale.length)) === 0,
+    );
+    /* sizes, dark */
+    for (const [w, h] of [
+      [1440, 900],
+      [820, 1180],
+      [390, 844],
+    ]) {
+      await p.setViewportSize({ width: w, height: h });
+      for (const c of ["light", "dark"]) {
+        await p.emulateMedia({ colorScheme: c });
+        await go(1.5);
+        ok(`nothing sticks out ${w} ${c}`, await ev(() => document.documentElement.scrollWidth <= innerWidth));
+        await pic(`${w}-${c}`);
+      }
+    }
+    await p.setViewportSize({ width: 1440, height: 900 });
+    await p.emulateMedia({ colorScheme: "light" });
+    /* the check of the finished file */
+    await open("review");
+    ok("edits that are not in the file: render first", await p.getByText("Looks good, render it").isVisible());
+    await pic("review");
+    for (const w of [820, 390]) {
+      await p.setViewportSize({ width: w, height: 900 });
+      await wait(300);
+      ok("review fits " + w, await ev(() => document.documentElement.scrollWidth <= innerWidth));
+      await pic("review-" + w);
+    }
+    await p.setViewportSize({ width: 1440, height: 900 });
+    fs.mkdirSync(P + "/out", { recursive: true });
+    fs.writeFileSync(P + "/out/short.srt", "1\n00:00:00,000 --> 00:00:01,500\nOne phrase\n");
+    await p.goto(`http://localhost:${PORT}/#/p/${N}/render`);
+    await p.locator("[data-a=ren]").first().click();
+    await p.waitForSelector("video", { timeout: 25000 });
+    await wait(300);
+    {
+      const f = `${P}/out/${N}-edited.mp4`,
+        s = +run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f]).toString();
+      ok("the finished file is shorter by the cut", s < 7.6 && s > 6.8, s);
+      ok(
+        "with its captions as a file, the new words in it",
+        /First phrase/.test(fs.readFileSync(`${P}/out/${N}-edited.srt`, "utf8")) &&
+          /One phrase/.test(fs.readFileSync(P + "/out/short.srt", "utf8")),
+      );
+      await p.waitForFunction(() => document.querySelector("#fin").videoWidth);
+      const r = await p.locator("#fin").boundingBox();
+      ok("it is shown whole, standing up", near(r.width / r.height, 9 / 16, 0.02) && r.height > 400, r);
+    }
+    await pic("render");
+    await open("review");
+    await pic("review-2");
+    await p.locator("[data-e=good]").first().click();
+    await wait(500);
+    ok("it can be called final", J(`${P}/review.json`).final === true || !!J(`${P}/review.json`).final, J(`${P}/review.json`));
+    await p.goto(`http://localhost:${PORT}/#/`);
+    await p.waitForSelector("#plist .r, a.r");
+    await wait(300);
+    ok("the list says so", /Final/.test(await p.locator("body").innerText()), (await p.locator("body").innerText()).slice(0, 300));
+    await pic("list");
+  } catch (e) {
+    bad++;
+    console.log("STOPPED", e.message.slice(0, 700), e.stack.split("\n").filter((l) => /ui_vertical/.test(l))[0]);
+    await pic("stopped");
+  }
+  if (errs.length) {
+    bad++;
+    console.log("FAIL page errors", errs.slice(0, 4));
+  }
+  console.log(bad ? `${bad} of ${n} failed` : `${n} checks OK`);
+  await b.close();
+  srv.kill();
+  await wait(200);
+  fs.rmSync(T, { recursive: true, force: true });
+  process.exit(bad ? 1 : 0);
+})();

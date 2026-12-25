@@ -1,0 +1,15 @@
+<template id="side-template">
+  <div data-composition-id="side" data-width="560" data-height="400" id="side-root">
+    <style>#side-root { position:relative; width:560px; height:400px; } .card { position:absolute; left:20px; top:20px; width:300px; height:150px; background:#1E6BFF; border-radius:16px; padding:24px; font-size:28px; } .list { position:absolute; left:20px; top:210px; font-size:24px; }</style>
+    <div class="card" id="c1"><b>First card</b><br>with two lines</div>
+    <div class="list" id="ls"></div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      const box = document.querySelector("#ls"); ["One", "Two", "Three"].forEach((w, i) => { const d = document.createElement("div"); d.id = "l" + i; d.textContent = w; box.appendChild(d); });
+      const tl = gsap.timeline({ paused: true });
+      tl.from("#c1", { y: 80, opacity: 0, duration: 0.6 }, 0.1).to("#c1", { rotation: 4, duration: 0.5 }, 2);
+      ["One", "Two", "Three"].forEach((w, i) => tl.from("#l" + i, { opacity: 0, x: 40, duration: 0.3 }, 0.6 + i * 0.3));
+      window.__timelines["side"] = tl;
+    </script>
+  </div>
+</template>
