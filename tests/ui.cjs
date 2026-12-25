@@ -223,6 +223,7 @@ const files = (d) =>
       }
       ok("selected, with its panel", (await ev(() => E.sel)) === card && (await p.locator('#insp [data-e="copything"]').isVisible()));
       await pic("wide-moved");
+      ok("the keys of this computer are named", (await p.locator('[data-e="undo"]').first().getAttribute("title")) === (process.platform === "darwin" ? "Undo (⌘Z)" : "Undo (Ctrl Z)"));
       await p.keyboard.press("ControlOrMeta+z");
       await z();
       ok("undone", JSON.stringify((await place(card)).map(Math.round)) === JSON.stringify(r0.map(Math.round)));

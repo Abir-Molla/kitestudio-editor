@@ -244,6 +244,7 @@ class Project(unittest.TestCase):
                 project.bake(self.P, data, g)
         self.assertEqual((far / "index.html").read_bytes(), a)
 
+    @unittest.skipIf(system.WIN, "only macOS holds an app there")
     def test_another_drive_is_never_touched(self):
         """macOS holds an app at a drive it may not use yet: one such link must not hold up the list"""
         vol = T / "vol"

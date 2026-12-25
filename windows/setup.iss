@@ -37,8 +37,8 @@ Type: filesandordirs; Name: "{app}\python"
 Source: "{#From}\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 
 [Icons]
-Name: "{autoprograms}\KiteStudio"; Filename: "{app}\KiteStudio.exe"
-Name: "{autodesktop}\KiteStudio"; Filename: "{app}\KiteStudio.exe"; Tasks: desktop
+Name: "{autoprograms}\KiteStudio"; Filename: "{app}\KiteStudio.exe"; AppUserModelID: "KiteStudio.Editor"
+Name: "{autodesktop}\KiteStudio"; Filename: "{app}\KiteStudio.exe"; Tasks: desktop; AppUserModelID: "KiteStudio.Editor"
 
 [Run]
 Filename: "{app}\KiteStudio.exe"; Description: "Open KiteStudio"; Flags: nowait postinstall skipifsilent

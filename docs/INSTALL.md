@@ -1,6 +1,6 @@
 # Install KiteStudio on a Mac
 
-About five minutes. You need macOS 14 (Sonoma) or newer. Apple silicon and Intel both work.
+About five minutes. You need macOS 14 (Sonoma) or newer. Apple silicon and Intel both work. On Windows, read [this guide](INSTALL-WINDOWS.md).
 
 1. [Download and copy it](#1-download-and-copy-it)
 2. [Open it the first time](#2-open-it-the-first-time) (your Mac shows a warning, this is why and what to click)

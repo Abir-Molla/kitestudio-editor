@@ -2,7 +2,7 @@
 
 KiteStudio changes a video that already exists as a [HyperFrames](https://github.com/heygen-com/hyperframes) project. You click, drag and type, and you see the change at once. Your first video is never overwritten.
 
-Not installed yet? Start with [Install](INSTALL.md).
+Not installed yet? Start with the install guide for [Mac](INSTALL.md) or [Windows](INSTALL-WINDOWS.md). On Windows, use Ctrl where this page says Command or ⌘.
 
 - [Open a project](#open-a-project)
 - [Open it from Claude or ChatGPT](#open-it-from-claude-or-chatgpt)
@@ -24,7 +24,7 @@ Not installed yet? Start with [Install](INSTALL.md).
 The first time, KiteStudio asks where your projects are.
 
 - **Try the example** gives you two small videos to play with.
-- **Choose a folder** opens your own. Choose the folder that has your project folders in it, for example `Movies/HyperFrames`.
+- **Choose a folder** opens your own. Choose the folder that has your project folders in it, for example `Movies/HyperFrames` (Windows: `Videos\HyperFrames`).
 
 Every project in that folder is listed. A new project shows up by itself. With **Folders** at the top right you can add more folders.
 
@@ -34,7 +34,7 @@ Click a project to open it. The first time this can take half a minute, because 
 
 > Open only projects you trust. A HyperFrames project is a web page with scripts in it, so treat one from a stranger like a program from a stranger.
 
-You can also drop a project folder on the KiteStudio icon in the Dock.
+You can also drop a project folder on the KiteStudio icon in the Dock (Windows: on the desktop).
 
 ## Open it from Claude or ChatGPT
 

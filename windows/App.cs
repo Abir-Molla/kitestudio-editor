@@ -47,6 +47,7 @@ static class Program
                         Process.Start(new ProcessStartInfo(Application.ExecutablePath, $"\"{folder.TrimEnd('\\')}\" --stay") { UseShellExecute = true });
                         return;
                     }
+                    Native.SetCurrentProcessExplicitAppUserModelID("KiteStudio.Editor");   // the same as in setup.iss: one button in the taskbar, with our icon
                     Application.EnableVisualStyles();
                     Application.SetCompatibleTextRenderingDefault(false);
                     Application.Run(new App(folder));
@@ -100,7 +101,7 @@ sealed class App : Form
         wanted = folder;
         Directory.CreateDirectory(Data);
         Text = Program.Name;
-        Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        using (var s = GetType().Assembly.GetManifestResourceStream("icon.ico")) Icon = new Icon(s);
         BackColor = dark ? Color.FromArgb(9, 19, 33) : Color.FromArgb(244, 247, 251);
         AutoScaleMode = AutoScaleMode.None;
         StartPosition = FormStartPosition.Manual;
@@ -409,6 +410,7 @@ static class Native
     [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int pid);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr w);
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr w, int how);
+    [DllImport("shell32.dll")] public static extern int SetCurrentProcessExplicitAppUserModelID([MarshalAs(UnmanagedType.LPWStr)] string id);
     [DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(IntPtr w, int what, ref int v, int size);
     [DllImport("user32.dll")] static extern bool FlashWindowEx(ref FlashInfo i);
     [StructLayout(LayoutKind.Sequential)] struct FlashInfo { public uint size; public IntPtr w; public uint flags, count, time; }

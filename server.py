@@ -575,7 +575,7 @@ class H(BaseHTTPRequestHandler):
             self.send(e.code, e.body)
         except No as e:
             self.send(400, {"error": str(e)})
-        except (BrokenPipeError, ConnectionResetError):
+        except ConnectionError:
             self.close_connection = True
         except Exception as e:
             traceback.print_exc()

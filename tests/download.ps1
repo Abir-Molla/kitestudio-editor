@@ -26,16 +26,19 @@ function fail($t) {
   Get-WinEvent -FilterHashtable @{ LogName = "Application"; Level = 2 } -MaxEvents 4 -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "--- $($_.ProviderName)"; Write-Host $_.Message }
   exit 1
 }
+function click($x, $y) { [W.U]::SetCursorPos($x, $y) | Out-Null; [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0) }
 function get($p) { Invoke-RestMethod "$url$p" -TimeoutSec 20 }
 function post($p, $b = "{}") { Invoke-RestMethod "$url$p" -Method Post -ContentType "application/json" -Body $b -TimeoutSec 60 }
 function until($secs, $what) { for ($i = 0; $i -lt $secs * 2; $i++) { try { if (& $what) { return $true } } catch { }; Start-Sleep -Milliseconds 500 }; return $false }
 function server { (Get-NetTCPConnection -LocalPort 4370 -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1).OwningProcess }
 function window { Get-Process KiteStudio -ErrorAction SilentlyContinue | Where-Object MainWindowHandle | Select-Object -First 1 }
 function install { $p = Start-Process $setup "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=$shots\setup.log" -PassThru -Wait; if ($p.ExitCode) { fail "the installer ended with $($p.ExitCode)" } }
-function quit { (window).CloseMainWindow() | Out-Null; if (!(until 20 { !(server) -and !(Get-Process KiteStudio -ErrorAction SilentlyContinue) })) { fail "something is left running after closing" } }
+function quit { if (!(window)) { fail 'no window to close' }; (window).CloseMainWindow() | Out-Null; if (!(until 20 { !(server) -and !(Get-Process KiteStudio -ErrorAction SilentlyContinue) })) { fail "something is left running after closing" } }
 
 if ((Get-Content "$setup.sha256").Split(" ")[0] -ne (Get-FileHash $setup).Hash) { fail "the checksum" }
 "Windows: $((Get-CimInstance Win32_OperatingSystem).Caption) $([Environment]::OSVersion.Version), $env:PROCESSOR_ARCHITECTURE"
+# the window that asks new people of Windows 11 things, and the one of GitHub, are in front of everything
+Stop-Process -Name WWAHost, UserOOBEBroker -Force -ErrorAction SilentlyContinue; (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 1
 # the picture of the installer, then a real installation
 Start-Process $setup; Start-Sleep 6; shot setup; Get-Process KiteStudio-Setup* | Stop-Process -Force; Start-Sleep 1
 install; if (!(Test-Path $exe)) { fail "it is not installed" }; ok "installed for this person, without an administrator's question"
@@ -51,7 +54,7 @@ Start-Sleep 5; shot first
 # "Choose a folder" opens the dialog of Windows
 $w = window; [W.U]::SetForegroundWindow($w.MainWindowHandle) | Out-Null; $r = New-Object W.U+R; [W.U]::GetWindowRect($w.MainWindowHandle, [ref]$r) | Out-Null
 "window: $($r.L) $($r.T) $($r.Rr) $($r.B)"
-if ($env:PICK) { $x, $y = $env:PICK.Split(" "); [W.U]::SetCursorPos([int]$x, [int]$y) | Out-Null; [W.U]::mouse_event(2, 0, 0, 0, 0); [W.U]::mouse_event(4, 0, 0, 0, 0); Start-Sleep 4; shot dialog; [Windows.Forms.SendKeys]::SendWait("{ESC}"); Start-Sleep 1 }
+if ($env:PICK) { $x, $y = $env:PICK.Split(" "); click $x $y; Start-Sleep 4; shot dialog; [Windows.Forms.SendKeys]::SendWait("{ESC}"); Start-Sleep 1 }
 
 $f = $need | Where-Object name -EQ FFmpeg
 if ($f) {
@@ -81,6 +84,26 @@ foreach ($n in 1, 2) {
 }
 ffmpeg -v error -y -ss 9 -i $v -frames:v 1 "$shots\rendered.png"
 shot editor
+function parts { @(Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match "hyperframes" -and $_.ProcessId -ne $PID }).Count }
+$first = (Get-Item $v).LastWriteTime
+post /api/p/harbor-launch/render | Out-Null; if (!(until 60 { parts })) { fail "the render does not start" }; Start-Sleep 4
+post /api/p/harbor-launch/stop | Out-Null
+if (!(until 20 { (get /api/p/harbor-launch/job).job.st -eq "stopped" -and !(parts) })) { fail "after Stop something goes on: $(parts)" }
+if ((Get-Item $v).LastWriteTime -ne $first) { fail "a stopped render changed the video" }; ok "Stop ends all of a render"
+quit
+
+# closed in the middle of a render: it asks, and the render goes on without a window
+$env:KITESTUDIO_ANSWER = "$env:TEMP\answer.txt"; Set-Content $env:KITESTUDIO_ANSWER "stay"; Start-Process $exe """$ex"""
+if (!(until 40 { (window) -and (get /api/p/harbor-launch).ready })) { fail "it does not open again" }; Start-Sleep 4
+post /api/p/harbor-launch/render | Out-Null; if (!(until 60 { parts })) { fail "the render does not start" }
+(window).CloseMainWindow() | Out-Null; Start-Sleep 3; if (!(window)) { fail "it closed, and the answer was to stay" }
+Set-Content $env:KITESTUDIO_ANSWER "quit"; (window).CloseMainWindow() | Out-Null; if (!(until 10 { !(window) })) { fail "it does not close" }
+if (!(job harbor-launch 420) -or (Get-Item $v).LastWriteTime -le $first) { fail "the render ended with the window" }; ok "a render goes on after closing ($((Get-Content "$env:KITESTUDIO_ANSWER.asked") -join ' '))"
+Remove-Item Env:KITESTUDIO_ANSWER
+$theme = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"; Set-ItemProperty $theme AppsUseLightTheme 0
+Start-Process $exe """$ex"""; if (!(until 40 { window })) { fail "it does not open again" }; Start-Sleep 7; shot dark
+quit; ok "and the server it left is gone after closing again"; Set-ItemProperty $theme AppsUseLightTheme 1
+Start-Process $exe; if (!(until 40 { (window) -and (get /api/projects) })) { fail "it does not open again" }; Start-Sleep 3
 
 # what Claude Code and ChatGPT do: open one project by command, with the app open and with it closed
 New-Item -ItemType Directory -Force C:\one | Out-Null
@@ -113,5 +136,5 @@ if (!(Test-Path "$ex\edits.json") -and !(Test-Path "$ex\index.html")) { fail "a 
 $dl = "$HOME\Downloads"; New-Item -ItemType Directory -Force $dl | Out-Null; Copy-Item $setup $dl
 Set-Content "$dl\KiteStudio-Setup.exe" -Stream Zone.Identifier "[ZoneTransfer]`nZoneId=3`nHostUrl=https://github.com/"
 "SmartScreen here: $((Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer' -ErrorAction SilentlyContinue).SmartScreenEnabled)"
-explorer.exe "$dl\KiteStudio-Setup.exe"; Start-Sleep 12; shot warning
+explorer.exe "$dl\KiteStudio-Setup.exe"; Start-Sleep 12; shot warning; click 298 223; Start-Sleep 2; shot warning-more
 "All fine"; exit 0

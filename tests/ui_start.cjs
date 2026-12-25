@@ -57,11 +57,11 @@ const ok = (name, c, more = "") => {
     await p.getByText("Where are your HyperFrames projects?").waitFor();
     await each("empty");
     await p.getByText("Choose a folder").click();
-    await p.locator("#fpath").fill("/no/such/place");
+    await p.locator("#fpath").fill(T + "/no/such/place");
     await p.getByText("Add", { exact: true }).click();
     await p.locator('[role="alert"]').waitFor();
     ok("says why a folder cannot be used", /no folder/.test(await p.locator('[role="alert"]').innerText()));
-    ok("and keeps what was typed", (await p.locator("#fpath").inputValue()) === "/no/such/place");
+    ok("and keeps what was typed", (await p.locator("#fpath").inputValue()) === T + "/no/such/place");
     ok("a likely folder is offered", (await p.locator('[data-a="fadd"]').innerText()).includes("HyperFrames"));
     ok(
       "the drawer holds all of it",

@@ -25,6 +25,7 @@ Get-ChildItem $to -Recurse -Directory -Filter __pycache__ | Remove-Item -Recurse
 
 dotnet build "$PSScriptRoot/KiteStudio.csproj" -c Release -p:Version=$version -p:BaseIntermediateOutputPath="$w/obj/" -o "$w/exe" --nologo; ran "dotnet build"
 Copy-Item "$w/exe/KiteStudio.exe", "$w/exe/KiteStudio.exe.config", "$w/exe/Microsoft.Web.WebView2.Core.dll", "$w/exe/Microsoft.Web.WebView2.WinForms.dll" $to
+Copy-Item "$(dotnet nuget locals global-packages --list | ForEach-Object { $_ -replace "^global-packages: " })/microsoft.web.webview2/*/LICENSE.txt" "$to/WebView2-LICENSE.txt"
 Copy-Item (Get-ChildItem "$w/exe" -Recurse -Filter WebView2Loader.dll | Where-Object { $_.FullName -notmatch "x86|arm64" } | Select-Object -First 1).FullName $to
 
 $iscc = @("$env:ProgramFiles", "${env:ProgramFiles(x86)}", "$env:LOCALAPPDATA\Programs") | ForEach-Object { "$_\Inno Setup 6\ISCC.exe" } | Where-Object { Test-Path $_ } | Select-Object -First 1
