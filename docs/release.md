@@ -5,7 +5,9 @@
 - **Windows 10 and 11.** The same editor, with an installer, Windows shortcuts (Ctrl) and rendering. [Install guide for Windows](https://github.com/Abir-Molla/kitestudio-editor/blob/main/docs/INSTALL-WINDOWS.md)
 - "Open this video in KiteStudio" from Claude Code or ChatGPT (Codex) works on Windows too. On a Mac, click **Update** once in the window **Claude and ChatGPT**, nothing changes there otherwise
 
-For the Mac nothing else is new in this version.
+## Fixed
+
+- **A render goes on when you close the app**, on a Mac too. It stopped before, although the app said it goes on
 
 ## Install or update on Windows
 

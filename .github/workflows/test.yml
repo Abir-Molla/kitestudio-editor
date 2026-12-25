@@ -33,6 +33,10 @@ jobs:
         if: always()
         shell: bash
         run: $PYTHON tests/match.py pictures
+      - name: A render goes on when the app is closed
+        if: always()
+        shell: bash
+        run: $PYTHON tests/goes_on.py
       - uses: actions/upload-artifact@v7
         if: always()
         with:

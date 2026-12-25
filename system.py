@@ -42,7 +42,8 @@ def start(cmd, **more):
         x["start_new_session"] = True
         if shutil.which("caffeinate"):
             x["args"] = ["caffeinate", "-i", *x["args"]]
-    return subprocess.Popen(**x, **more)
+    # HyperFrames stops a render when a program over it ends, and the window over the server may be closed
+    return subprocess.Popen(**x, env={**os.environ, "HYPERFRAMES_RENDER_DETACHED": "1"}, **more)
 
 
 def awake(on):
