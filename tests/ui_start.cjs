@@ -83,6 +83,47 @@ const ok = (name, c, more = "") => {
     await p.locator('[data-a="fdel"]').click();
     await p.getByText("Where are your HyperFrames projects?").waitFor();
     ok("taken off the list, nothing deleted", fs.existsSync(T + "/HyperFrames/sample/index.html"));
+    await p.getByText("Try the example").click();
+    await p.locator("#plist a.r").nth(1).waitFor();
+    const ex = `${T}/${process.platform === "darwin" ? "Movies" : "Videos"}/KiteStudio examples`;
+    ok("the example is a copy of its own", fs.existsSync(ex + "/harbor-launch/index.html"));
+    fs.writeFileSync(ex + "/harbor-launch/mine.txt", "x");
+    await p.evaluate(() => api("/api/example", {}));
+    ok("asked again it writes over nothing", fs.existsSync(ex + "/harbor-launch/mine.txt"));
+    ok(
+      "and is listed once",
+      JSON.parse(fs.readFileSync(T + "/home/settings.json")).folders.filter((f) => f.endsWith("KiteStudio examples")).length === 1,
+    );
+    // a computer without FFmpeg and Node.js
+    await p.route("**/api/projects", async (r) => {
+      const d = await (await r.fetch()).json();
+      d.needs = [
+        {
+          name: "FFmpeg",
+          why: "It reads the sound.",
+          how: "Paste this line:",
+          copy: "brew install ffmpeg",
+          link: "https://brew.sh",
+          label: "Get Homebrew",
+        },
+        {
+          name: "Node.js",
+          why: "HyperFrames renders with it.",
+          how: "Download it.",
+          link: "https://nodejs.org/en/download",
+          label: "Get Node.js",
+        },
+      ];
+      r.fulfill({ json: d });
+    });
+    await p.reload();
+    await p.getByText("FFmpeg is not on this computer").waitFor();
+    ok("says where to get it", (await p.locator('a[href="https://nodejs.org/en/download"]').count()) === 1);
+    await p.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await p.locator('[data-a="copy"]').click();
+    ok("the line can be copied", (await p.evaluate(() => navigator.clipboard.readText())) === "brew install ffmpeg");
+    await each("needs");
+    await p.unroute("**/api/projects");
     for (const [h, o] of [
       [`evil.test:${PORT}`, 403],
       [`localhost:${PORT}`, 200],

@@ -1,0 +1,36 @@
+<template id="close-template">
+<div id="root" data-composition-id="close" data-width="1920" data-height="1080">
+  <style>
+    @font-face{font-family:'Inter';src:url('assets/fonts/Inter-400.woff2') format('woff2');font-weight:400;font-display:block}@font-face{font-family:'Inter';src:url('assets/fonts/Inter-700.woff2') format('woff2');font-weight:700;font-display:block}@font-face{font-family:'Inter';src:url('assets/fonts/Inter-900.woff2') format('woff2');font-weight:900;font-display:block}
+    #root{position:relative;width:1920px;height:1080px;overflow:hidden;font-family:'Inter',sans-serif}
+    #root{background:radial-gradient(120% 120% at 50% 0%,#17595A 0%,#0F3D3E 50%,#0A2A2B 100%);color:#FFF8EC;text-align:center}
+    #mark{position:absolute;left:870px;top:240px;width:180px;height:180px}
+    #big{position:absolute;left:160px;top:470px;width:1600px;font-size:118px;font-weight:900;letter-spacing:-.03em;word-spacing:.08em;line-height:1.05}
+    #cta{position:absolute;left:740px;top:760px;width:440px;height:96px;border-radius:48px;background:#FF6B4A;font-size:38px;font-weight:700;line-height:96px}
+    .cap{position:absolute;left:0;bottom:64px;width:1920px;text-align:center;font-size:44px;font-weight:700;letter-spacing:-.01em}.cap i{font-style:normal;padding:4px 10px;border-radius:10px}.cap{bottom:52px;font-size:38px}
+  </style>
+  <svg id="mark" viewBox="0 0 64 64"><rect width="64" height="64" rx="18" fill="#FF6B4A"/><path d="M14 40c6 6 12 6 18 0s12-6 18 0M32 12v22M32 14l14 17H32z" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <h2 id="big">Less searching. More doing.</h2>
+  <div id="cta">Start with Harbor</div>
+  <div id="c8" class="clip cap" data-start="0.35" data-duration="3.46" data-track-index="20"><i id="w8-0">Harbor.</i> <i id="w8-1">Less</i> <i id="w8-2">searching,</i> <i id="w8-3">more</i> <i id="w8-4">doing.</i></div>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+  <script>
+    window.__timelines = window.__timelines || {};
+    const tl = gsap.timeline({ paused: true });
+    tl.from("#mark", { scale: 0.5, opacity: 0, duration: 0.5, ease: "back.out(1.8)" }, 0.1);
+    tl.from("#big", { y: 50, opacity: 0, duration: 0.6, ease: "power3.out" }, 0.5);
+    tl.from("#cta", { y: 30, opacity: 0, duration: 0.5, ease: "power2.out" }, 1.5);
+    tl.fromTo("#w8-0", { backgroundColor: "rgba(255,107,74,0)" }, { backgroundColor: "rgba(255,107,74,1)", duration: 0.08 }, 0.44);
+    tl.to("#w8-0", { backgroundColor: "rgba(255,107,74,0)", duration: 0.08 }, 0.82);
+    tl.fromTo("#w8-1", { backgroundColor: "rgba(255,107,74,0)" }, { backgroundColor: "rgba(255,107,74,1)", duration: 0.08 }, 0.82);
+    tl.to("#w8-1", { backgroundColor: "rgba(255,107,74,0)", duration: 0.08 }, 1.06);
+    tl.fromTo("#w8-2", { backgroundColor: "rgba(255,107,74,0)" }, { backgroundColor: "rgba(255,107,74,1)", duration: 0.08 }, 1.06);
+    tl.to("#w8-2", { backgroundColor: "rgba(255,107,74,0)", duration: 0.08 }, 1.58);
+    tl.fromTo("#w8-3", { backgroundColor: "rgba(255,107,74,0)" }, { backgroundColor: "rgba(255,107,74,1)", duration: 0.08 }, 1.58);
+    tl.to("#w8-3", { backgroundColor: "rgba(255,107,74,0)", duration: 0.08 }, 1.82);
+    tl.fromTo("#w8-4", { backgroundColor: "rgba(255,107,74,0)" }, { backgroundColor: "rgba(255,107,74,1)", duration: 0.08 }, 1.82);
+    tl.to("#w8-4", { backgroundColor: "rgba(255,107,74,0)", duration: 0.08 }, 2.15);
+    window.__timelines["close"] = tl;
+  </script>
+</div>
+</template>

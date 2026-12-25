@@ -1,0 +1,60 @@
+# Makes KiteStudio.dmg and tries it on clean Macs. A tag like v0.1.0 also publishes it as a release.
+name: Mac download
+on:
+  push:
+    tags: ["v*"]
+    branches: ["download/**"]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: The tag and package.json name the same version
+        if: github.ref_type == 'tag'
+        run: test "$GITHUB_REF_NAME" = "v$(node -p 'require("./package.json").version')"
+      - run: mac/release.sh out
+      - uses: actions/upload-artifact@v7
+        with:
+          name: download
+          path: out/
+  try:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: download
+          path: out
+      - run: bash tests/download.sh out/KiteStudio.dmg shots
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: shots-${{ matrix.os }}
+          path: shots/
+  publish:
+    if: github.ref_type == 'tag'
+    needs: try
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: download
+          path: out
+      - run: gh release create "$GITHUB_REF_NAME" out/KiteStudio.dmg out/KiteStudio.dmg.sha256 --title "KiteStudio ${GITHUB_REF_NAME#v}" --notes-file docs/release.md
+        env:
+          GH_TOKEN: ${{ github.token }}

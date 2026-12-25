@@ -1,0 +1,62 @@
+<template id="monday-template">
+<div id="root" data-composition-id="monday" data-width="1920" data-height="1080">
+  <style>
+    @font-face{font-family:'Inter';src:url('assets/fonts/Inter-400.woff2') format('woff2');font-weight:400;font-display:block}@font-face{font-family:'Inter';src:url('assets/fonts/Inter-700.woff2') format('woff2');font-weight:700;font-display:block}@font-face{font-family:'Inter';src:url('assets/fonts/Inter-900.woff2') format('woff2');font-weight:900;font-display:block}
+    #root{position:relative;width:1920px;height:1080px;overflow:hidden;font-family:'Inter',sans-serif}
+    #root{background:radial-gradient(120% 120% at 20% 0%,#17595A 0%,#0F3D3E 45%,#0A2A2B 100%);color:#FFF8EC}
+    #head{position:absolute;left:140px;top:120px;font-size:112px;font-weight:900;letter-spacing:-.03em;word-spacing:.08em;line-height:1}
+    .win{position:absolute;background:#FFF8EC;border-radius:18px;box-shadow:0 30px 80px rgba(0,0,0,.35);padding:64px 26px 20px;color:#0F3D3E}
+    .bar{position:absolute;left:0;right:0;top:0;height:44px;border-radius:18px 18px 0 0;background:#EADFCB;display:flex;align-items:center;gap:8px;padding:0 18px;font-size:18px;font-weight:700}.bar b{width:12px;height:12px;border-radius:50%;background:#C9B999}.bar span{margin-left:10px}
+    .ln{height:14px;border-radius:7px;background:#E3D8C3;margin:0 0 16px}
+    .count{position:absolute;display:flex;align-items:center;gap:18px;background:#FF6B4A;color:#fff;border-radius:22px;padding:18px 30px;font-size:54px;font-weight:900;letter-spacing:-.02em;word-spacing:.06em;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+    .cap{position:absolute;left:0;bottom:64px;width:1920px;text-align:center;font-size:44px;font-weight:700;letter-spacing:-.01em}.cap i{font-style:normal;padding:4px 10px;border-radius:10px}
+  </style>
+  <h1 id="head">This is your Monday.</h1>
+  <div id="n1" class="win" style="left:180px;top:360px;width:560px;height:320px;transform:rotate(-4deg)"><div class="bar"><b></b><b></b><b></b><span>Budget v7 (final)</span></div><div class="ln" style="width:90%"></div><div class="ln" style="width:70%"></div><div class="ln" style="width:82%"></div><div class="ln" style="width:55%"></div></div>
+  <div id="n2" class="win" style="left:600px;top:440px;width:520px;height:300px;transform:rotate(3deg)"><div class="bar"><b></b><b></b><b></b><span>Team chat</span></div><div class="ln" style="width:60%"></div><div class="ln" style="width:85%"></div><div class="ln" style="width:40%"></div></div>
+  <div id="n3" class="win" style="left:1010px;top:330px;width:600px;height:350px;transform:rotate(-2deg)"><div class="bar"><b></b><b></b><b></b><span>Plan, copy of copy</span></div><div class="ln" style="width:88%"></div><div class="ln" style="width:76%"></div><div class="ln" style="width:92%"></div><div class="ln" style="width:50%"></div><div class="ln" style="width:64%"></div></div>
+  <div id="n4" class="win" style="left:1330px;top:520px;width:460px;height:270px;transform:rotate(5deg)"><div class="bar"><b></b><b></b><b></b><span>Inbox (214)</span></div><div class="ln" style="width:70%"></div><div class="ln" style="width:90%"></div><div class="ln" style="width:60%"></div></div>
+  <div id="t1" class="count" style="left:250px;top:560px">11 tabs</div>
+  <div id="t2" class="count" style="left:800px;top:620px">4 chats</div>
+  <div id="t3" class="count" style="left:1240px;top:560px">1 lost file</div>
+  <div id="c0" class="clip cap" data-start="0.45" data-duration="1.71" data-track-index="20"><i id="w0-0">This</i> <i id="w0-1">is</i> <i id="w0-2">your</i> <i id="w0-3">Monday.</i></div>
+  <div id="c1" class="clip cap" data-start="2.18" data-duration="1.07" data-track-index="20"><i id="w1-0">Eleven</i> <i id="w1-1">tabs.</i></div>
+  <div id="c2" class="clip cap" data-start="3.27" data-duration="0.78" data-track-index="20"><i id="w2-0">Four</i> <i id="w2-1">chats.</i></div>
+  <div id="c3" class="clip cap" data-start="4.07" data-duration="1.34" data-track-index="20"><i id="w3-0">And</i> <i id="w3-1">one</i> <i id="w3-2">lost</i> <i id="w3-3">file.</i></div>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+  <script>
+    window.__timelines = window.__timelines || {};
+    const tl = gsap.timeline({ paused: true });
+    tl.from("#head", { y: 60, opacity: 0, duration: 0.6, ease: "power3.out" }, 0.25);
+    tl.from(".win", { y: 500, opacity: 0, duration: 0.7, stagger: 0.14, ease: "power3.out" }, 0.9);
+    tl.from("#t1", { scale: 0.4, opacity: 0, duration: 0.4, ease: "back.out(2)" }, 2.28);
+    tl.from("#t2", { scale: 0.4, opacity: 0, duration: 0.4, ease: "back.out(2)" }, 3.28);
+    tl.from("#t3", { scale: 0.4, opacity: 0, duration: 0.4, ease: "back.out(2)" }, 4.18);
+    tl.fromTo("#w0-0", { backgroundColor: "rgba(255,107,74,0)" }, { backgroundColor: "rgba(255,107,74,1)", duration: 0.08 }, 0.54);
+    tl.to("#w0-0", { backgroundColor: "rgba(255,107,74,0)", duration: 0.08 }, 0.82);
+    tl.fromTo("#w0-1", { backgroundColor: "rgba(255,107,74,0)" }, { backgroundColor: "rgba(255,107,74,1)", duration: 0.08 }, 0.82);
+    tl.to("#w0-1", { backgroundColor: "rgba(255,107,74,0)", duration: 0.08 }, 0.99);
+    tl.fromTo("#w0-2", { backgroundColor: "rgba(255,107,74,0)" }, { backgroundColor: "rgba(255,107,74,1)", duration: 0.08 }, 0.99);
+    tl.to("#w0-2", { backgroundColor: "rgba(255,107,74,0)", duration: 0.08 }, 1.27);
+    tl.fromTo("#w0-3", { backgroundColor: "rgba(255,107,74,0)" }, { backgroundColor: "rgba(255,107,74,1)", duration: 0.08 }, 1.27);
+    tl.to("#w0-3", { backgroundColor: "rgba(255,107,74,0)", duration: 0.08 }, 1.70);
+    tl.fromTo("#w1-0", { backgroundColor: "rgba(255,107,74,0)" }, { backgroundColor: "rgba(255,107,74,1)", duration: 0.08 }, 2.27);
+    tl.to("#w1-0", { backgroundColor: "rgba(255,107,74,0)", duration: 0.08 }, 2.67);
+    tl.fromTo("#w1-1", { backgroundColor: "rgba(255,107,74,0)" }, { backgroundColor: "rgba(255,107,74,1)", duration: 0.08 }, 2.67);
+    tl.to("#w1-1", { backgroundColor: "rgba(255,107,74,0)", duration: 0.08 }, 3.01);
+    tl.fromTo("#w2-0", { backgroundColor: "rgba(255,107,74,0)" }, { backgroundColor: "rgba(255,107,74,1)", duration: 0.08 }, 3.36);
+    tl.to("#w2-0", { backgroundColor: "rgba(255,107,74,0)", duration: 0.08 }, 3.53);
+    tl.fromTo("#w2-1", { backgroundColor: "rgba(255,107,74,0)" }, { backgroundColor: "rgba(255,107,74,1)", duration: 0.08 }, 3.53);
+    tl.to("#w2-1", { backgroundColor: "rgba(255,107,74,0)", duration: 0.08 }, 3.77);
+    tl.fromTo("#w3-0", { backgroundColor: "rgba(255,107,74,0)" }, { backgroundColor: "rgba(255,107,74,1)", duration: 0.08 }, 4.16);
+    tl.to("#w3-0", { backgroundColor: "rgba(255,107,74,0)", duration: 0.08 }, 4.34);
+    tl.fromTo("#w3-1", { backgroundColor: "rgba(255,107,74,0)" }, { backgroundColor: "rgba(255,107,74,1)", duration: 0.08 }, 4.34);
+    tl.to("#w3-1", { backgroundColor: "rgba(255,107,74,0)", duration: 0.08 }, 4.52);
+    tl.fromTo("#w3-2", { backgroundColor: "rgba(255,107,74,0)" }, { backgroundColor: "rgba(255,107,74,1)", duration: 0.08 }, 4.52);
+    tl.to("#w3-2", { backgroundColor: "rgba(255,107,74,0)", duration: 0.08 }, 4.74);
+    tl.fromTo("#w3-3", { backgroundColor: "rgba(255,107,74,0)" }, { backgroundColor: "rgba(255,107,74,1)", duration: 0.08 }, 4.74);
+    tl.to("#w3-3", { backgroundColor: "rgba(255,107,74,0)", duration: 0.08 }, 5.00);
+    window.__timelines["monday"] = tl;
+  </script>
+</div>
+</template>

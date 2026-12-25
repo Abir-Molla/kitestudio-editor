@@ -1,0 +1,7 @@
+{
+  "name": "calm-morning-short",
+  "private": true,
+  "scripts": {
+    "render": "npx --yes hyperframes@0.10.31 render"
+  }
+}

@@ -7,7 +7,16 @@ import WebKit
 let env = ProcessInfo.processInfo.environment
 let port = env["KITESTUDIO_PORT"] ?? "4370"
 let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "KiteStudio"
-let home = env["KITESTUDIO_APP"] ?? Bundle.main.object(forInfoDictionaryKey: "KiteStudioFolder") as? String ?? "."      // build.sh writes down where the app's files are
+let inside = (Bundle.main.resourcePath ?? ".") + "/app"
+/// where the app's files are: in the app itself (the download), or the folder build.sh wrote down
+let home = env["KITESTUDIO_APP"] ?? (FileManager.default.fileExists(atPath: inside + "/server.py") ? inside : Bundle.main.object(forInfoDictionaryKey: "KiteStudioFolder") as? String ?? ".")
+#if arch(arm64)
+let chip = "arm64"
+#else
+let chip = "x86_64"
+#endif
+/// the download brings its own Python, so nobody has to install one
+let python: String = { let own = (Bundle.main.resourcePath ?? ".") + "/python-\(chip)/bin/python3"; return FileManager.default.isExecutableFile(atPath: own) ? own : "/usr/bin/python3" }()
 let base = "http://localhost:\(port)"
 let logFile = NSHomeDirectory() + "/Library/Logs/\(name).log"
 
@@ -61,7 +70,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
         starts.append(Date())
         FileManager.default.createFile(atPath: logFile, contents: nil)
         let p = Process(), log = FileHandle(forWritingAtPath: logFile)
-        p.executableURL = URL(fileURLWithPath: "/usr/bin/python3"); p.arguments = [home + "/server.py", port]
+        p.executableURL = URL(fileURLWithPath: python); p.arguments = ["-B", home + "/server.py", port]      // -B: write nothing into the app
         p.currentDirectoryURL = URL(fileURLWithPath: NSHomeDirectory())
         var e = env; e["PATH"] = "/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"   // an app gets no shell PATH
         e["LANG"] = e["LANG"] ?? "en_US.UTF-8"; e["PYTHONUTF8"] = "1"; p.environment = e
@@ -127,8 +136,21 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
         switch m.body as? String {
         case "retry": starts = []; page("Opening \(name)", "", false); check(); if timer == nil { timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.check() } }
+        case "folder": pick()
         case "done" where !NSApp.isActive: NSApp.requestUserAttention(.informationalRequest); NSApp.dockTile.badgeLabel = "1"      // a render ended while another app was in front
         default: break
+        }
+    }
+    /// the folder with the projects, from a real dialog
+    func pick() {
+        let o = NSOpenPanel()
+        o.canChooseDirectories = true
+        o.canChooseFiles = false
+        o.message = "Choose the folder your HyperFrames projects are in"
+        o.prompt = "Choose"
+        o.beginSheetModal(for: window) { [self] r in
+            guard r == .OK, let f = o.url?.path else { return }
+            web.callAsyncJavaScript("pickedFolder(f)", arguments: ["f": f], in: nil, in: .page)
         }
     }
     func applicationDidBecomeActive(_ n: Notification) { NSApp.dockTile.badgeLabel = nil }
@@ -148,6 +170,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
     @objc func bigger() { web.pageZoom = min(2, web.pageZoom + 0.1) }
     @objc func smaller() { web.pageZoom = max(0.6, web.pageZoom - 0.1) }
     @objc func normal() { web.pageZoom = 1 }
+    @objc func guide() { NSWorkspace.shared.open(URL(string: "https://github.com/Abir-Molla/kitestudio-editor/blob/main/docs/GUIDE.md")!) }
+    @objc func problem() { NSWorkspace.shared.open(URL(string: "https://github.com/Abir-Molla/kitestudio-editor/issues")!) }
     @objc func projects() { if loaded { web.evaluateJavaScript("location.hash = '#/'") } }
     func menu() -> NSMenu {
         let bar = NSMenu()
@@ -162,6 +186,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
         _ = add(name, [("About \(name)", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), "", cmd), ("-", nil, "", cmd), ("Hide \(name)", #selector(NSApplication.hide(_:)), "h", cmd), ("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]), ("-", nil, "", cmd), ("Quit \(name)", #selector(NSApplication.terminate(_:)), "q", cmd)])
         _ = add("Edit", [("Undo", Selector(("undo:")), "z", cmd), ("Redo", Selector(("redo:")), "z", [.command, .shift]), ("-", nil, "", cmd), ("Cut", #selector(NSText.cut(_:)), "x", cmd), ("Copy", #selector(NSText.copy(_:)), "c", cmd), ("Paste", #selector(NSText.paste(_:)), "v", cmd), ("Select All", #selector(NSText.selectAll(_:)), "a", cmd)])
         _ = add("View", [("Projects", #selector(projects), "", cmd), ("Reload", #selector(reload), "r", cmd), ("-", nil, "", cmd), ("Bigger Text", #selector(bigger), "+", cmd), ("Smaller Text", #selector(smaller), "-", cmd), ("Normal Size", #selector(normal), "0", cmd), ("-", nil, "", cmd), ("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control])])
+        let help = add("Help", [("How to Use \(name)", #selector(guide), "?", cmd), ("Report a Problem", #selector(problem), "", cmd)])
+        NSApp.helpMenu = help
         NSApp.windowsMenu = add("Window", [("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m", cmd), ("Zoom", #selector(NSWindow.performZoom(_:)), "", cmd), ("Close", #selector(NSWindow.performClose(_:)), "w", cmd)])
         return bar
     }

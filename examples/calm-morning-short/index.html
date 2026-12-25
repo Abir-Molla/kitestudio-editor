@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Calm morning short</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>*{margin:0;padding:0;box-sizing:border-box}body{width:1080px;height:1920px;background:#2B2140;overflow:hidden}</style>
+  </head>
+  <body>
+    <div id="main" data-composition-id="main" data-start="0" data-duration="14.6" data-width="1080" data-height="1920">
+      <div id="tips-host" data-composition-id="tips" data-composition-src="compositions/tips.html" data-start="0" data-duration="14.6" data-track-index="1" data-width="1080" data-height="1920"></div>
+      <audio id="voice" class="clip" src="assets/voice.mp3" data-start="0" data-duration="14.6" data-volume="1" data-track-index="60"></audio>
+      <audio id="fx0" class="clip" src="assets/sfx/pop.wav" data-start="2.91" data-duration="0.09" data-volume="0.35" data-track-index="70"></audio>
+      <audio id="fx1" class="clip" src="assets/sfx/pop.wav" data-start="5.78" data-duration="0.09" data-volume="0.35" data-track-index="71"></audio>
+      <audio id="fx2" class="clip" src="assets/sfx/pop.wav" data-start="8.87" data-duration="0.09" data-volume="0.35" data-track-index="72"></audio>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+    </script>
+  </body>
+</html>

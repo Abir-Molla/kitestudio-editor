@@ -668,6 +668,9 @@ class H(BaseHTTPRequestHandler):
             if b.get("remove"):
                 config.remove(b["remove"])
             return self.send(200, projects())
+        if q == ["api", "example"]:
+            config.example()
+            return self.send(200, projects())
         if len(q) != 4 or q[:2] != ["api", "p"]:
             raise Bad(404, "Not found")
         P = proj(q[2])
@@ -743,6 +746,8 @@ class Srv(ThreadingHTTPServer):
 def main():
     port = int(sys.argv[1]) if len(sys.argv) > 1 else PORT
     CACHE.mkdir(parents=True, exist_ok=True)
+    if config.needs():
+        config.shell_path()
     srv = Srv(("127.0.0.1", port), H)
     print(f"Open http://localhost:{port}", flush=True)
     for n in config.needs():

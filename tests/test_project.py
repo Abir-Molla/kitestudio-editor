@@ -412,5 +412,43 @@ class Parity(unittest.TestCase):
                 self.js("E.draw(a[0],a[1])", {**x, "a": 1, "b": 3}, n)[0].strip(),
                 edits.draw({**x, "a": 1, "b": 3}, n)[0].strip()
             )
+
+
+class App(unittest.TestCase):
+    """the app around the projects"""
+
+    def test_colours_in_light_and_dark(self):
+        css = (A / "web/app.css").read_text()
+        light, dark = (css[css.index(a):].split("\n}")[0] for a in (":root{", ":root[data-theme=dark]{"))
+        names = lambda t: set(re.findall(r"(--k-\w+):", t))
+        self.assertTrue(names(dark))
+        self.assertEqual(names(light), names(dark))
+
+    def test_programs_only_the_shell_knows(self):
+        d = T / "nvm/bin"
+        d.mkdir(parents=True)
+        sh = T / "shell"
+        sh.write_text(f"#!/bin/sh\necho hello from a profile\nPATH=$PATH:{d} exec /usr/bin/env\n")
+        sh.chmod(0o755)
+        was = os.environ["PATH"], os.environ.get("SHELL")
+        try:
+            os.environ["SHELL"] = str(sh)
+            config.shell_path()
+            self.assertIn(str(d), os.environ["PATH"].split(os.pathsep))
+            self.assertTrue(os.environ["PATH"].startswith(was[0]))
+        finally:
+            os.environ["PATH"] = was[0]
+            os.environ.pop("SHELL") if was[1] is None else os.environ.update(SHELL=was[1])
+
+    def test_examples_open(self):
+        for d in sorted((A / "examples").iterdir()):
+            if d.is_dir():
+                R = project.read(d)
+                self.assertEqual(R["missing"], [], d.name)
+                M = project.model(d, R)
+                self.assertTrue(all(l["text"] for l in M["xlines"]), d.name)
+                self.assertFalse((d / "edits.json").exists(), "an example must have no edits")
+
+
 if __name__ == "__main__":
     unittest.main()

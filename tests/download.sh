@@ -1,0 +1,55 @@
+#!/bin/bash
+# Tries the finished KiteStudio.dmg the way a person does, on a clean Mac: copy it to Applications, open it, take an example, render it.
+# It writes to /Applications and ~/Movies, so it is meant for GitHub's machines. Usage: tests/download.sh <KiteStudio.dmg> <folder for pictures>
+set -euo pipefail
+[ -n "${CI:-}" ] || { echo "Only for GitHub's machines (it writes to /Applications)"; exit 1; }
+dmg="$1"; mkdir -p "$2"; shots="$(cd "$2" && pwd)"; url=http://localhost:4370; app=/Applications/KiteStudio.app
+ok() { echo "ok   $*"; }
+fail() { echo "FAIL $*"; screencapture -x "$shots/fail.png" || true; cat ~/Library/Logs/KiteStudio.log ~/.kitestudio/cache/*/render.log 2>/dev/null | tail -60 || true; exit 1; }
+shot() { screencapture -x "$shots/$1.png" || true; }
+post() { curl -sf -X POST -H 'Content-Type: application/json' -d '{}' "$url$1"; }
+get() { curl -sf "$url$1"; }
+field() { /usr/bin/python3 -c "import json,sys; d=json.load(sys.stdin); print($1)"; }
+
+(cd "$(dirname "$dmg")" && shasum -a 256 -c KiteStudio.dmg.sha256) || fail "the checksum"
+v="$(hdiutil attach "$dmg" | sed -n 's|.*\(/Volumes/.*\)|\1|p')"
+[ "$(readlink "$v/Applications")" = /Applications ] || fail "Applications is not beside the app"
+open "$v"; sleep 5; shot dmg
+ditto "$v/KiteStudio.app" "$app"; hdiutil detach "$v" -force >/dev/null; ok "copied to Applications"
+codesign --verify --deep --strict "$app" || fail "the signature"
+lipo "$app/Contents/MacOS/KiteStudio" -verify_arch arm64 x86_64 || fail "not for both kinds of Mac"
+
+# without Node.js and FFmpeg it opens and says what is missing
+open "$app"
+for i in $(seq 40); do get /api/projects >/dev/null && break; sleep 1; done
+get /api/projects >/dev/null || fail "it does not start"
+p="$(ps -o command= -p "$(lsof -tiTCP:4370 -sTCP:LISTEN)")"
+case "$p" in "$app"/Contents/Resources/python-*) ok "its own Python runs: $p" ;; *) fail "another Python runs: $p" ;; esac
+echo "missing here: $(get /api/projects | field '[n["name"] for n in d["needs"]]')"
+sleep 4; shot first
+
+command -v ffmpeg >/dev/null || brew install --quiet ffmpeg >/dev/null
+[ "$(get /api/projects | field 'len(d["needs"])')" = 0 ] || fail "still missing after installing: $(get /api/projects)"
+post /api/example >/dev/null || fail "the example"
+get /api/projects | field '[p["name"] for p in d["projects"]]' | grep -q harbor-launch || fail "the example is not listed"
+[ -f ~/Movies/"KiteStudio examples"/harbor-launch/index.html ] || fail "the example has no folder"
+wait_job() { for i in $(seq 300); do s="$(get "/api/p/$1/job" | field '(d["job"] or {}).get("st")')"; case "$s" in done|None) return 0 ;; error|stopped) return 1 ;; esac; sleep 1; done; return 1; }
+post /api/p/harbor-launch/prepare >/dev/null; wait_job harbor-launch || fail "the preview: $(get /api/p/harbor-launch/job)"
+[ "$(get /api/p/harbor-launch | field 'd["ready"]')" = True ] || fail "the preview is not ready"; ok "the example opens"
+post /api/p/harbor-launch/render >/dev/null || fail "the render does not start"
+sleep 2; wait_job harbor-launch || fail "the render: $(get /api/p/harbor-launch/job)"
+f=~/Movies/"KiteStudio examples"/harbor-launch/out/harbor-launch-edited.mp4
+s="$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$f")" || fail "no video"
+awk "BEGIN{exit !($s>17 && $s<18.5)}" || fail "the video is $s seconds"; ok "rendered, $s seconds"
+shot after
+codesign --verify --deep --strict "$app" || fail "the app changed itself while it ran"; ok "nothing in the app changed"
+osascript -e 'quit app "KiteStudio"' || true
+for i in $(seq 15); do lsof -tiTCP:4370 -sTCP:LISTEN >/dev/null || break; sleep 1; done
+lsof -tiTCP:4370 -sTCP:LISTEN >/dev/null && fail "the server stays after quitting"; ok "quit, and nothing is left running"
+
+# what a person sees who got it with a browser: macOS stops it the first time
+echo "Gatekeeper here: $(spctl --status 2>&1 || true)"
+xattr -w -r com.apple.quarantine "0083;$(printf %x "$(date +%s)");Safari;" "$app"
+spctl --assess --type execute -v "$app" 2>&1 || true
+(open "$app" || true) & sleep 8; shot warning
+echo "All fine"

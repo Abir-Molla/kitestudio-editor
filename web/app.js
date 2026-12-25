@@ -91,7 +91,7 @@ const needs = () =>
   (S.needs || [])
     .map(
       (n) =>
-        `<div class="note warn" style="margin-bottom:12px">${ic("warn")}<div class="body"><b>${esc(n.name)} is not on this computer</b><p style="margin-top:2px">${esc(n.why)} ${esc(n.how)}</p></div></div>`,
+        `<div class="note warn" style="margin-bottom:12px">${ic("warn")}<div class="body"><b>${esc(n.name)} is not on this computer</b><p style="margin-top:2px">${esc(n.why)} ${esc(n.how)}</p>${n.copy ? `<p class="row" style="margin-top:8px"><code class="fld" style="flex:0 1 auto;width:auto">${esc(n.copy)}</code><button class="btn s" data-a="copy" data-v="${esc(n.copy)}">${ic("copy")}Copy</button></p>` : ""}${n.link ? `<p style="margin-top:8px"><a href="${esc(n.link)}" target="_blank" rel="noopener">${esc(n.label)}</a></p>` : ""}<p class="sm mut" style="margin-top:8px">Open ${esc(APP)} again when it is installed.</p></div></div>`,
     )
     .join("");
 const state = (p) =>
@@ -113,7 +113,7 @@ function rows() {
   if (S.list.length) return `<div class="empty"><h2>Nothing found</h2><p>No project has that name.</p></div>`;
   return S.folders.length
     ? `<div class="empty">${ic("film")}<h2>No projects here yet</h2><p>A HyperFrames project in ${S.folders.map((f) => `<b>${short(f)}</b>`).join(" or ")} shows up here by itself.</p><button class="btn" data-a="folders">Change the folders</button></div>`
-    : `<div class="empty">${ic("folder")}<h2>Where are your HyperFrames projects?</h2><p>Choose the folder they are in. ${esc(APP)} only reads a project. Your edits are kept in a file of their own beside it.</p><button class="btn pri" data-a="folders">Choose a folder</button></div>`;
+    : `<div class="empty">${ic("folder")}<h2>Where are your HyperFrames projects?</h2><p>Choose the folder they are in. ${esc(APP)} only reads a project. Your edits are kept in a file of their own beside it.</p><div class="row wrap" style="justify-content:center"><button class="btn pri" data-a="${WINDOW ? "pick" : "folders"}">Choose a folder</button><button class="btn" data-a="example">Try the example</button></div><p class="sm">New here? The example is a finished video you can change as you like. It is copied to your ${/Mac/.test(navigator.platform) ? "Movies" : "Videos"} folder.</p></div>`;
 }
 async function projects() {
   const m = $("#main"),
@@ -147,13 +147,16 @@ document.addEventListener("input", (e) => {
   find = e.target.value;
   $("#plist").innerHTML = rows();
 });
+/* the Mac window has a real folder dialog; a browser has none that gives the path */
+const WINDOW = window.webkit?.messageHandlers?.kitestudio;
+window.pickedFolder = (f) => setFolders({ add: f });
 /* the folders the projects are in */
 const short = (f) => esc(S.home && f.startsWith(S.home + "/") ? "~" + f.slice(S.home.length) : f);
 function folders(why = "", typed = "") {
   const l = S.folders || [];
   drawer(
     "Project folders",
-    `<p class="mut">A folder with your HyperFrames projects in it, or one project.</p>${l.length ? `<div class="panel">${l.map((f) => `<div class="li"><span class="grow sm" style="overflow-wrap:anywhere">${short(f)}</span><button class="btn s quiet" data-a="fdel" data-v="${esc(f)}" aria-label="Take ${short(f)} off the list">Remove</button></div>`).join("")}</div>` : ""}<form data-f="folder"><label class="lab" for="fpath">Add a folder</label><div class="row"><input class="fld" id="fpath" required spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="~/Videos/my-projects" value="${esc(typed)}"><button class="btn">Add</button></div>${why ? `<p class="sm" role="alert" style="margin-top:6px;color:var(--bad)">${esc(why)}</p>` : ""}</form>${(S.maybe || []).length ? `<div><span class="lab">Found on this computer</span>${S.maybe.map((f) => `<button class="btn s" data-a="fadd" data-v="${esc(f)}" style="max-width:100%">${ic("plus")}<span class="clip1">${short(f)}</span></button>`).join(" ")}</div>` : ""}<p class="sm mut">Removing a folder here only takes it off this list. Nothing is deleted.</p>`,
+    `<p class="mut">A folder with your HyperFrames projects in it, or one project.</p>${l.length ? `<div class="panel">${l.map((f) => `<div class="li"><span class="grow sm" style="overflow-wrap:anywhere">${short(f)}</span><button class="btn s quiet" data-a="fdel" data-v="${esc(f)}" aria-label="Take ${short(f)} off the list">Remove</button></div>`).join("")}</div>` : ""}<form data-f="folder"><label class="lab" for="fpath">Add a folder</label><div class="row"><input class="fld" id="fpath" required spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="~/Videos/my-projects" value="${esc(typed)}"><button class="btn">Add</button></div>${WINDOW ? `<button type="button" class="btn s" data-a="pick" style="margin-top:8px">${ic("folder")}Choose in Finder</button>` : ""}${why ? `<p class="sm" role="alert" style="margin-top:6px;color:var(--bad)">${esc(why)}</p>` : ""}</form>${(S.maybe || []).length ? `<div><span class="lab">Found on this computer</span>${S.maybe.map((f) => `<button class="btn s" data-a="fadd" data-v="${esc(f)}" style="max-width:100%">${ic("plus")}<span class="clip1">${short(f)}</span></button>`).join(" ")}</div>` : ""}<p class="sm mut">Removing a folder here only takes it off this list. Nothing is deleted.</p>`,
   );
 }
 async function setFolders(d) {
@@ -399,6 +402,22 @@ function renDraw(d) {
 /* ---- actions ---- */
 const A = {
   folders: () => folders(),
+  pick: () => WINDOW.postMessage("folder"),
+  example: async (v, b) => {
+    if (b) b.disabled = true;
+    try {
+      takeList(await api("/api/example", {}));
+      projects();
+      toast("The example is in your list. Open it and change something.");
+    } catch (e) {
+      if (b) b.disabled = false;
+      toast(e.message);
+    }
+  },
+  copy: async (v) => {
+    await navigator.clipboard.writeText(v);
+    toast("Copied");
+  },
   fadd: (v) => setFolders({ add: v }),
   fdel: (v) => setFolders({ remove: v }),
   xd: closeDrawer,

@@ -8,7 +8,7 @@
   --ink:#0B1F3A;--ink-2:#44546C;--ink-3:#596980;
   --accent:#1E6BFF;--accent-hover:#0F58E0;--on-accent:#fff;--accent-ink:#1553CC;--accent-soft:#E3EDFF;
   --ok:#0B7345;--ok-soft:#DDF3E7;--warn:#835200;--warn-soft:#FDF0D3;--bad:#B4232A;--bad-soft:#FCE6E7;
-  --k-zoom:#1E6BFF;--k-mark:#0A7C83;--k-hide:#52627A;--k-text:#94600A;--k-cut:#B4232A;--k-cap:#5F6F87;
+  --k-zoom:#1E6BFF;--k-mark:#0A7C83;--k-hide:#52627A;--k-text:#94600A;--k-cut:#B4232A;--k-sound:#0B7345;--k-cap:#5F6F87;
   --shadow:0 8px 24px rgba(11,31,58,.14),0 1px 3px rgba(11,31,58,.10);
   --r-s:6px;--r-m:8px;--r-l:12px;
   --chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%2344546C' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");

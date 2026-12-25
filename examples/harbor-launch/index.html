@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Harbor launch</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>*{margin:0;padding:0;box-sizing:border-box}body{width:1920px;height:1080px;background:#0A2A2B;overflow:hidden}</style>
+  </head>
+  <body>
+    <div id="main" data-composition-id="main" data-start="0" data-duration="17.7" data-width="1920" data-height="1080">
+      <div id="monday-host" data-composition-id="monday" data-composition-src="compositions/monday.html" data-start="0" data-duration="5.43" data-track-index="1" data-width="1920" data-height="1080"></div>
+      <div id="harbor-host" data-composition-id="harbor" data-composition-src="compositions/harbor.html" data-start="5.43" data-duration="8.44" data-track-index="1" data-width="1920" data-height="1080"></div>
+      <div id="close-host" data-composition-id="close" data-composition-src="compositions/close.html" data-start="13.87" data-duration="3.83" data-track-index="1" data-width="1920" data-height="1080"></div>
+      <audio id="voice" class="clip" src="assets/voice.mp3" data-start="0" data-duration="17.7" data-volume="1" data-track-index="60"></audio>
+      <audio id="fx0" class="clip" src="assets/sfx/pop.wav" data-start="2.28" data-duration="0.09" data-volume="0.35" data-track-index="70"></audio>
+      <audio id="fx1" class="clip" src="assets/sfx/pop.wav" data-start="3.28" data-duration="0.09" data-volume="0.35" data-track-index="71"></audio>
+      <audio id="fx2" class="clip" src="assets/sfx/pop.wav" data-start="4.18" data-duration="0.09" data-volume="0.35" data-track-index="72"></audio>
+      <audio id="fx3" class="clip" src="assets/sfx/whoosh.wav" data-start="5.33" data-duration="0.45" data-volume="0.3" data-track-index="73"></audio>
+      <audio id="fx4" class="clip" src="assets/sfx/pop.wav" data-start="9.10" data-duration="0.09" data-volume="0.25" data-track-index="70"></audio>
+      <audio id="fx5" class="clip" src="assets/sfx/pop.wav" data-start="10.51" data-duration="0.09" data-volume="0.25" data-track-index="71"></audio>
+      <audio id="fx6" class="clip" src="assets/sfx/pop.wav" data-start="12.03" data-duration="0.09" data-volume="0.25" data-track-index="72"></audio>
+      <audio id="fx7" class="clip" src="assets/sfx/whoosh.wav" data-start="13.77" data-duration="0.45" data-volume="0.3" data-track-index="73"></audio>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+    </script>
+  </body>
+</html>

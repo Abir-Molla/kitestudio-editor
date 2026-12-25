@@ -1,6 +1,6 @@
 """Where things are: the folders with projects, the app's own files, and the programs it needs.
 Everything of the app itself is in ~/.kitestudio (KITESTUDIO_HOME names another place): settings.json and the previews it made."""
-import json, os, shutil, sys
+import json, os, shutil, subprocess, sys
 from pathlib import Path
 HERE = Path(__file__).resolve().parent
 HOME = Path(os.environ.get("KITESTUDIO_HOME") or Path.home() / ".kitestudio").expanduser()
@@ -12,6 +12,25 @@ os.environ["PATH"] = os.pathsep.join(
         [*os.environ.get("PATH", "").split(os.pathsep), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"]
     )
 )
+
+TOOLS = ("node", "npx", "ffmpeg", "ffprobe")
+
+
+def shell_path():
+    """people who use nvm, Volta, MacPorts and the like have their programs in places only their shell knows. Asked only when something is missing"""
+    sh = os.environ.get("SHELL") or "/bin/zsh"
+    try:
+        out = subprocess.run(
+            [sh, "-l", "-i", "-c", "/usr/bin/env"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL, timeout=8, start_new_session=True
+        ).stdout.decode(errors="ignore")
+    except (OSError, subprocess.SubprocessError):
+        return
+    found = [l[5:] for l in out.splitlines() if l.startswith("PATH=")]
+    if found:
+        os.environ["PATH"] = os.pathsep.join(
+            dict.fromkeys([*os.environ["PATH"].split(os.pathsep), *found[-1].split(os.pathsep)])
+        )
 
 
 class No(RuntimeError):
@@ -66,14 +85,16 @@ def needs():
         out.append(
             {
                 "name": "FFmpeg", "why": "It reads the sound and finishes the video.",
-                "how": "Install it with: brew install ffmpeg" if mac else "Install it with the package manager of your system."
+                "how": "Open Terminal, paste this line and press Return:" if mac else "Install it with the package manager of your system.",
+                **({"copy": "brew install ffmpeg", "link": "https://brew.sh", "label": "Terminal says brew is not found? Get Homebrew first"} if mac else {})
             }
         )
     if not (shutil.which("node") and shutil.which("npx")):
         out.append(
             {
                 "name": "Node.js", "why": "HyperFrames renders with it.",
-                "how": "Get it from nodejs.org, version 22 or newer."
+                "how": "Download version 22 or newer, open the file and follow its steps.",
+                "link": "https://nodejs.org/en/download", "label": "Get Node.js"
             }
         )
     elif not (HERE / "node_modules/gsap/dist/gsap.min.js").is_file():
@@ -84,3 +105,19 @@ def needs():
             }
         )
     return out
+
+
+def example():
+    """a copy of the example projects in a place of their own, so they can be changed and rendered. Gives back that folder"""
+    if os.environ.get("KITESTUDIO_FOLDERS") is not None:
+        raise No("The folders were chosen with KITESTUDIO_FOLDERS. Add the examples folder there.")
+    to = Path.home() / ("Movies" if sys.platform == "darwin" else "Videos") / "KiteStudio examples"
+    try:
+        for d in sorted((HERE / "examples").iterdir()):
+            if (d / "index.html").is_file() and not (to / d.name).exists():
+                shutil.copytree(d, to / d.name)
+    except OSError as e:
+        raise No(f"The example could not be copied to {to}: {e.strerror}")
+    if to not in folders():
+        keep([*folders(), to])
+    return to

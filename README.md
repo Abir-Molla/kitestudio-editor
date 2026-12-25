@@ -8,7 +8,7 @@ A timeline editor for [HyperFrames](https://github.com/heygen-com/hyperframes) p
 
 - **Words:** click them on the picture and type.
 - **Boxes:** drag, resize, recolour, copy or hide any element of a scene. Its animation stays, and lines that end at it come along.
-- **Add:** zoom, box, arrow, blur, cover, text, and sounds from the project's own `assets/sfx`.
+- **Add:** zoom, box, arrow, blur, cover, text, and sounds from the project's own `assets/sfx` folder (WAV).
 - **Cut** a piece out of the whole video.
 - **Voice:** move a phrase, turn it down or off. Its caption goes along.
 - **Notes** at any second, undo and redo, named versions.
