@@ -247,7 +247,7 @@ async function prepare(p, my, job) {
   $("#pg").innerHTML = page(`<div id="prep"></div>`);
   const g = $("#prep");
   const show = (j) => {
-    g.innerHTML = `<div class="panel prep"><div class="pb" style="display:grid;gap:14px"><h2>Getting the preview ready</h2><p class="mut">This takes a few seconds the first time. After that it opens at once. You can leave this page.</p><div class="bar" style="height:8px" role="progressbar" aria-label="Getting ready" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(j.p * 100)}"><i style="width:${j.p * 100}%"></i></div><p class="sm mut">${esc(j.text)}</p></div></div>`;
+    g.innerHTML = `<div class="panel prep"><div class="pb" style="display:grid;gap:14px"><h2>Getting the preview ready</h2><p class="mut">This can take half a minute the first time. After that it opens at once. You can leave this page.</p><div class="bar" style="height:8px" role="progressbar" aria-label="Getting ready" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(j.p * 100)}"><i style="width:${j.p * 100}%"></i></div><p class="sm mut">${esc(j.text)}</p></div></div>`;
   };
   try {
     if (!(job && ["wait", "run"].includes(job.st))) job = await api(`/api/p/${p}/prepare`, {});
