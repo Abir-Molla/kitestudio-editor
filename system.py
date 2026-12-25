@@ -63,6 +63,24 @@ def end(p):
         pass
 
 
+def left(pid, mark):
+    """end a program that a server before this one started and did not see the end of. The mark is a part of its command, because the number may belong to another program by now"""
+    if WIN:
+        cmd = f"(Get-CimInstance Win32_Process -Filter 'ProcessId={int(pid)}').CommandLine"
+        there = mark in subprocess.run(["powershell", "-NoProfile", "-Command", cmd], capture_output=True, text=True, creationflags=subprocess.CREATE_NO_WINDOW).stdout
+        if there:
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(int(pid))], capture_output=True)
+    else:
+        ps = subprocess.run(["ps", "-axwwo", "pgid=,command="], capture_output=True, text=True).stdout.splitlines()
+        there = any(l.split(None, 1)[0] == str(pid) and mark in l for l in ps)
+        if there:
+            try:
+                os.killpg(pid, signal.SIGTERM)
+            except (ProcessLookupError, PermissionError):
+                pass
+    return there
+
+
 def copy(f, to):
     """a file or folder with all in it. On a Mac it takes no room: the disk shares the big files. On Windows what a link points to is copied, because making links needs a right most people do not have"""
     if not WIN:

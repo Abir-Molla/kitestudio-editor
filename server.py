@@ -395,6 +395,7 @@ class Job:
         with open(log, "w") as w:
             self.proc = system.start(cmd, cwd=cwd, stdin=subprocess.DEVNULL, stdout=w, stderr=subprocess.STDOUT)
             p0 = self.p
+            save(self.left, {"pid": self.proc.pid, "mark": f".{self.P.name}-new"})
             while self.proc.poll() is None:
                 if self.stopped:
                     self.kill()
@@ -404,10 +405,16 @@ class Job:
                 if m:
                     self.p = max(self.p, p0 + (.95 - p0) * min(100, int(m[-1])) / 100)
                 time.sleep(.3)
+            system.patient(lambda: self.left.unlink(missing_ok=True))
         if self.stopped:
             raise InterruptedError
         if self.proc.returncode:
             raise RuntimeError((log.read_text(errors="ignore").strip() or "The render stopped")[-400:])
+
+    @property
+    def left(self):
+        """what recover() needs when this server is gone before the program is"""
+        return CACHE / self.P.name / "running.json"
 
     def kill(self):
         if self.proc:
@@ -483,6 +490,15 @@ def length(f):
         return project.duration(f) if f and f.exists() else 0
     except (subprocess.CalledProcessError, ValueError, OSError):
         return 0
+
+
+def recover():
+    """the server was gone in the middle of a render: end what is left of it, so a new render does not meet the old one"""
+    for f in CACHE.glob("*/running.json"):
+        d = J(f)
+        f.unlink()
+        if system.left(d["pid"], d["mark"]):
+            print("ended what was left of a render:", f.parent.name, flush=True)
 
 
 def start(P, kind):
@@ -766,6 +782,7 @@ def main():
     if config.needs():
         config.shell_path()
     srv = Srv(("127.0.0.1", port), H)
+    recover()
     print(f"Open http://localhost:{port}", flush=True)
     for n in config.needs():
         print(f"{n['name']} is missing. {n['why']} {n['how']}", flush=True)
