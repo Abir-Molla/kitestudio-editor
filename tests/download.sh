@@ -34,7 +34,15 @@ osa -e 'tell application "System Events" to click at {551, 509}' >/dev/null; sle
 osa -e 'tell application "System Events" to tell process "KiteStudio" to get count of sheets of window 1'
 osa -e 'tell application "System Events" to key code 53'; sleep 1
 
-command -v ffmpeg >/dev/null || brew install --quiet ffmpeg >/dev/null
+if ! command -v ffmpeg >/dev/null; then
+  if [ "$(uname -m)" = arm64 ]; then brew install --quiet ffmpeg >/dev/null
+  else # Homebrew would build it for an hour here, so a ready one is used
+    u=https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1
+    for x in ffmpeg:ebdddc936f61e14049a2d4b549a412b8a40deeff6540e58a9f2a2da9e6b18894 ffprobe:fa3add0ce901f7241abe0dfc0155d958fc834aca3f8ce61f87cc712ae669c1e0; do
+      curl -sfL -o "/tmp/${x%%:*}" "$u/${x%%:*}-darwin-x64"; echo "${x##*:}  /tmp/${x%%:*}" | shasum -a 256 -c -; sudo install -m 755 "/tmp/${x%%:*}" /usr/local/bin/
+    done
+  fi
+fi
 [ "$(get /api/projects | field 'len(d["needs"])')" = 0 ] || fail "still missing after installing: $(get /api/projects)"
 post /api/example >/dev/null || fail "the example"
 get /api/projects | field '[p["name"] for p in d["projects"]]' | grep -q harbor-launch || fail "the example is not listed"

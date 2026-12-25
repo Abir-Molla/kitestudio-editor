@@ -1,6 +1,6 @@
 """Where things are: the folders with projects, the app's own files, and the programs it needs.
 Everything of the app itself is in ~/.kitestudio (KITESTUDIO_HOME names another place): settings.json and the previews it made."""
-import json, os, shutil, subprocess, sys
+import json, os, platform, shutil, subprocess, sys
 from pathlib import Path
 HERE = Path(__file__).resolve().parent
 HOME = Path(os.environ.get("KITESTUDIO_HOME") or Path.home() / ".kitestudio").expanduser()
@@ -85,7 +85,7 @@ def needs():
         out.append(
             {
                 "name": "FFmpeg", "why": "It reads the sound and finishes the video.",
-                "how": "Open Terminal, paste this line and press Return:" if mac else "Install it with the package manager of your system.",
+                "how": ("Open Terminal, paste this line and press Return:" if platform.machine() == "arm64" else "Open Terminal, paste this line and press Return. On a Mac with Intel it can take an hour, because it is built on your Mac:") if mac else "Install it with the package manager of your system.",
                 **({"copy": "brew install ffmpeg", "link": "https://brew.sh", "label": "Terminal says brew is not found? Get Homebrew first"} if mac else {})
             }
         )

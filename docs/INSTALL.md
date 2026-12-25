@@ -78,6 +78,8 @@ KiteStudio is the editor. Other free programs make the video file. If you alread
    brew install ffmpeg
    ```
 
+   On a Mac with Apple silicon this takes a minute or two. On a Mac with **Intel** it can take an hour or more, because Homebrew has no ready-made FFmpeg for it any more and builds it on your Mac. Let it run.
+
 KiteStudio tells you on its first screen if Node.js or FFmpeg is missing. After you installed them, click **Check again** there.
 
 ## 4. Try the example
