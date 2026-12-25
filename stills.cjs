@@ -63,6 +63,21 @@ const GSAP = require.resolve("gsap/dist/gsap.min.js");
           Player.seek(t);
           await Player.settled();
         }, t);
+        // without a graphics chip (GitHub's Linux) Chrome sometimes keeps drawing the picture a video had before. Hiding it for a moment helps.
+        // With one it did not happen in 100 tries, so only the full-size pictures, which the test compares, take the time for it
+        if (full)
+          await p.evaluate(async () => {
+            const inside = (d) => [
+                ...d.querySelectorAll("video"),
+                ...[...d.querySelectorAll("iframe")].flatMap((f) => (f.contentDocument ? inside(f.contentDocument) : [])),
+              ],
+              drawn = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
+              V = inside(document).filter((v) => v.style.visibility === "visible");
+            for (const v of V) v.style.visibility = "hidden";
+            await drawn();
+            for (const v of V) v.style.visibility = "visible";
+            await drawn();
+          });
         await p.screenshot(
           full ? { path: `${full}/${i}.png` } : { path: `${C}/stills/all-${String(i).padStart(5, "0")}.jpg`, type: "jpeg", quality: 85 },
         );
