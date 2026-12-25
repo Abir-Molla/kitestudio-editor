@@ -19,7 +19,7 @@ About five minutes. You need macOS 14 (Sonoma) or newer. Apple silicon and Intel
 
 ## 2. Open it the first time
 
-Open KiteStudio from your Applications folder. Your Mac stops it and shows a warning like this:
+Open KiteStudio from your Applications folder. Your Mac stops it and shows this warning:
 
 <img src="images/warning.webp" width="300" alt="The warning of the Mac: “KiteStudio” Not Opened. Apple could not verify “KiteStudio” is free of malware that may harm your Mac or compromise your privacy. Two buttons: Done, and Move to Trash">
 
@@ -36,14 +36,17 @@ You decide if you trust it. All of its code is in this repository for anyone to 
 1. In the warning, click **Done**. Do not click "Move to Trash".
 2. Click the Apple logo at the top left of the screen, then **System Settings**.
 3. Click **Privacy & Security** on the left, and scroll down to **Security**.
-4. Next to the line about "KiteStudio", click **Open Anyway** (on some versions the button says **Open** first).
+4. Next to the line about "KiteStudio", click **Open Anyway**.
+
+   <img src="images/open-anyway.webp" width="640" alt="System Settings, Privacy & Security. Under Security it says: “KiteStudio” was blocked to protect your Mac. The button Open Anyway beside it is marked">
+
 5. Click **Open Anyway** once more, and enter the password of your Mac when it asks for it.
 
 The button is there for about an hour after you tried to open the app. If you do not see it, open KiteStudio again, click Done, and look again.
 
 **macOS 14 (Sonoma)**
 
-1. In the warning, click **OK**.
+1. Close the warning (**Cancel** or **OK**, not "Move to Trash").
 2. In Applications, hold the **Control** key and click KiteStudio, then choose **Open**.
 3. Click **Open**.
 
@@ -79,7 +82,11 @@ KiteStudio tells you on its first screen if Node.js or FFmpeg is missing. After 
 
 ## 4. Try the example
 
-Open KiteStudio and click **Try the example**. It copies two small videos to `Movies/KiteStudio examples`. Change what you like, nothing can break.
+Open KiteStudio. This is the first screen. The yellow box is only there when a helper is missing:
+
+<img src="images/first-screen.webp" width="720" alt="The first screen of KiteStudio: a yellow box that says FFmpeg is not on this computer, with a line to copy, and below it the buttons Choose a folder and Try the example">
+
+Click **Try the example**. It copies two small videos to `Movies/KiteStudio examples`. Change what you like, nothing can break.
 
 Then read [how to use it](GUIDE.md).
 

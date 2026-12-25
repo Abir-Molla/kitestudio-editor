@@ -7,6 +7,7 @@ dmg="$1"; mkdir -p "$2"; shots="$(cd "$2" && pwd)"; url=http://localhost:4370; a
 ok() { echo "ok   $*"; }
 fail() { echo "FAIL $*"; screencapture -x "$shots/fail.png" || true; cat ~/Library/Logs/KiteStudio.log ~/.kitestudio/cache/*/render.log 2>/dev/null | tail -60 || true; exit 1; }
 shot() { screencapture -x "$shots/$1.png" || true; }
+osa() { perl -e 'alarm 20; exec @ARGV' osascript "$@" || true; }   # a question of the system must not hold it up
 post() { curl -sf -X POST -H 'Content-Type: application/json' -d '{}' "$url$1"; }
 get() { curl -sf "$url$1"; }
 field() { /usr/bin/python3 -c "import json,sys; d=json.load(sys.stdin); print($1)"; }
@@ -27,6 +28,11 @@ p="$(ps -o command= -p "$(lsof -tiTCP:4370 -sTCP:LISTEN)")"
 case "$p" in "$app"/Contents/Resources/python-*) ok "its own Python runs: $p" ;; *) fail "another Python runs: $p" ;; esac
 echo "missing here: $(get /api/projects | field '[n["name"] for n in d["needs"]]')"
 sleep 4; shot first
+# "Choose a folder" opens the dialog of the Mac
+osa -e 'tell application "System Events" to tell process "KiteStudio"' -e 'set frontmost to true' -e 'set {x, y} to position of window 1' -e 'set {w, h} to size of window 1' -e 'end tell' -e 'return {x, y, w, h}'
+osa -e 'tell application "System Events" to click at {551, 509}' >/dev/null; sleep 3; shot dialog
+osa -e 'tell application "System Events" to tell process "KiteStudio" to get count of sheets of window 1'
+osa -e 'tell application "System Events" to key code 53'; sleep 1
 
 command -v ffmpeg >/dev/null || brew install --quiet ffmpeg >/dev/null
 [ "$(get /api/projects | field 'len(d["needs"])')" = 0 ] || fail "still missing after installing: $(get /api/projects)"
@@ -43,7 +49,7 @@ s="$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$f")" || fail "
 awk "BEGIN{exit !($s>17 && $s<18.5)}" || fail "the video is $s seconds"; ok "rendered, $s seconds"
 shot after
 codesign --verify --deep --strict "$app" || fail "the app changed itself while it ran"; ok "nothing in the app changed"
-osascript -e 'quit app "KiteStudio"' || true
+osa -e 'quit app "KiteStudio"'
 for i in $(seq 15); do lsof -tiTCP:4370 -sTCP:LISTEN >/dev/null || break; sleep 1; done
 lsof -tiTCP:4370 -sTCP:LISTEN >/dev/null && fail "the server stays after quitting"; ok "quit, and nothing is left running"
 
@@ -52,7 +58,7 @@ echo "Gatekeeper here: $(spctl --status 2>&1 || true)"
 xattr -w -r com.apple.quarantine "0083;$(printf %x "$(date +%s)");Safari;" "$app"
 spctl --assess --type execute -v "$app" 2>&1 || true
 (open "$app" || true) & sleep 8; shot warning
-osascript -e 'tell application "System Events" to tell process "CoreServicesUIAgent" to click button "Done" of window 1' || true
+osa -e 'tell application "System Events" to tell process "CoreServicesUIAgent" to click button "Done" of window 1'
 open "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Security" || true; sleep 8; shot settings
-osascript -e 'tell application "System Events" to key code 119' || true; sleep 2; shot settings2
+osa -e 'tell application "System Events" to key code 119'; sleep 2; shot settings2
 echo "All fine"

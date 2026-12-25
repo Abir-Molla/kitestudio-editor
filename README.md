@@ -127,7 +127,7 @@ It also cannot move a video or picture clip of the project in time, or make a ne
 
 <details><summary><b>Windows or Linux?</b></summary><br>
 
-Windows does not work. On Linux you can run it from the source, see below. There is no app for it, and it is used much less there.
+Windows does not work. On Linux you can run it from the source, see below. The tests pass there, but nobody uses it there every day yet.
 </details>
 
 ## Run it from the source

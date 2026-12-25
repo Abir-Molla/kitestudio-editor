@@ -95,7 +95,9 @@ const ok = (name, c, more = "") => {
       JSON.parse(fs.readFileSync(T + "/home/settings.json")).folders.filter((f) => f.endsWith("KiteStudio examples")).length === 1,
     );
     // a computer without FFmpeg and Node.js
+    let less = true;
     await p.route("**/api/projects", async (r) => {
+      if (!less) return r.continue();
       const d = await (await r.fetch()).json();
       d.needs = [
         {
@@ -126,7 +128,7 @@ const ok = (name, c, more = "") => {
     await p.locator('[data-a="again"]').first().click();
     await p.getByText("Still not found: FFmpeg, Node.js").waitFor();
     ok("checks again and says what is still missing", true);
-    await p.unroute("**/api/projects");
+    less = false;
     await p.locator('[data-a="again"]').first().click();
     await p.getByText("is not on this computer").first().waitFor({ state: "detached" });
     ok("and the note goes when it is there", true);

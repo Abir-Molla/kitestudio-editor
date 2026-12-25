@@ -2,7 +2,8 @@
 by picture, and by ear. Everything happens on a throw-away copy of tests/vertical. Usage: python3 tests/match.py [pictures folder]"""
 import json, math, os, re, shutil, struct, subprocess, sys, tempfile, time
 from pathlib import Path
-# 27 dB: the hard colour bars of the sample lose that much in any mp4; a zoom, text or caption in the wrong place gave 17 to 25
+# 26 dB: the hard colour bars of the sample lose that much in any mp4 (27 to 28 at the worst, it differs by computer and FFmpeg);
+# a zoom, text or caption in the wrong place gave 17 to 25
 T = Path(tempfile.mkdtemp(prefix="kitestudio-match-"))
 (T / "root").mkdir()
 os.environ.update(KITESTUDIO_HOME=str(T), KITESTUDIO_FOLDERS=str(T / "root"))
@@ -90,7 +91,7 @@ if F.exists():
         ).stderr
         m = re.search(r"average:([\d.]+|inf)", e)
         q.append(float(m[1]) if m else 0)
-    ok("the pictures are the same", min(q) >= 27, " ".join((f"{t}={v:.0f}" for t, v in zip(at, q))))
+    ok("the pictures are the same", min(q) >= 26, " ".join((f"{t}={v:.1f}" for t, v in zip(at, q))))
     if out:
         out.mkdir(parents=True, exist_ok=True)
         [shutil.copy(f, out) for f in D.glob("*.jpg")]
