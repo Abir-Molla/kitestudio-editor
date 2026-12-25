@@ -197,4 +197,4 @@ Found a problem or miss something? [Open an issue](https://github.com/Abir-Molla
 
 ## License
 
-[MIT](LICENSE). The fonts, GSAP and the other parts have licenses of their own, see [NOTICE.md](NOTICE.md). KiteStudio is not made by, or connected with, HeyGen (HyperFrames).
+Made by [Abir Molla](https://github.com/Abir-Molla). [MIT](LICENSE). The fonts, GSAP and the other parts have licenses of their own, see [NOTICE.md](NOTICE.md). KiteStudio is not made by, or connected with, HeyGen (HyperFrames).
