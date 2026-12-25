@@ -2,6 +2,8 @@
 
 A timeline editor for [HyperFrames](https://github.com/heygen-com/hyperframes) projects. Open a finished motion, change it by hand, render it to a new file. It is another way to edit beside HyperFrames' own Studio. It runs on your computer, needs no account, and has no AI in it.
 
+![The editor with a sample project: lines on the left, the picture, notes on the right and the timeline below](docs/editor.png)
+
 ## What you can do
 
 - **Words:** click them on the picture and type.
@@ -19,6 +21,8 @@ Your project is only read. Edits are in `edits.json`, notes in `review.json`, ve
 You need macOS or Linux, Python 3.9 or newer, [Node.js](https://nodejs.org) 22 or newer, FFmpeg (`brew install ffmpeg`) and Google Chrome (for the small pictures in the timeline).
 
 ```sh
+git clone https://github.com/Abir-Molla/kitestudio-editor.git
+cd kitestudio-editor
 ./start.sh
 ```
 
