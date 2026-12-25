@@ -5,10 +5,10 @@ from unittest import mock
 T = Path(os.path.realpath(tempfile.mkdtemp(prefix="kitestudio-")))
 R, R2 = (T / "root", T / "other")
 [d.mkdir() for d in (R, R2)]
-os.environ.update(KITESTUDIO_HOME=str(T / "home"), KITESTUDIO_FOLDERS=f"{R}:{R2}")
+os.environ.update(KITESTUDIO_HOME=str(T / "home"), KITESTUDIO_FOLDERS=os.pathsep.join(map(str, (R, R2))))
 A = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(A))
-import config, edits, project, server
+import config, edits, project, server, system
 C = config.CACHE
 SAMPLE = A / "tests/sample"
 project.strip = lambda *a: None
@@ -236,8 +236,12 @@ class Project(unittest.TestCase):
         (P / "index.html").rename(far / "index.html")
         (P / "index.html").symlink_to(far / "index.html")
         a = (far / "index.html").read_bytes()
-        with self.assertRaises(project.No):
+        if system.WIN:
+            # there the copy has a file of its own in the place of the link
             project.bake(self.P, data, g)
+        else:
+            with self.assertRaises(project.No):
+                project.bake(self.P, data, g)
         self.assertEqual((far / "index.html").read_bytes(), a)
 
     def test_another_drive_is_never_touched(self):
@@ -488,6 +492,19 @@ class App(unittest.TestCase):
         self.assertTrue(names(dark))
         self.assertEqual(names(light), names(dark))
 
+    def test_a_video_that_plays_can_be_replaced(self):
+        """rendered again while the player still holds the old one"""
+        f, new = T / "a.mp4", T / "b.mp4"
+        f.write_bytes(b"a" * 900)
+        new.write_bytes(b"b" * 900)
+        os.utime(new, (1, 1))
+        l = system.pieces(f, 100, 800, 300)
+        self.assertEqual(next(l), b"a" * 300)
+        system.over(new, f)
+        self.assertEqual(f.read_bytes(), b"b" * 900)
+        self.assertNotIn(b"b", b"".join(l))
+
+    @unittest.skipIf(system.WIN, "it has no shell with a profile")
     def test_programs_only_the_shell_knows(self):
         d = T / "nvm/bin"
         d.mkdir(parents=True)

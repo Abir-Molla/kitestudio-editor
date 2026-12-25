@@ -536,7 +536,7 @@ function editorHTML() {
       )}<option value="x" hidden></option></select><button class="btn ico quiet" data-e="big" id="bigb" aria-label="Full screen" title="Full screen (F)">${ic("full")}</button></div></div>
   </section>
   <section class="edR" aria-label="Details"><div id="insp" class="insp">${`${noteBox()}<div id="nts"></div>`}<div id="det"></div></div></section>
-  <section class="tl" aria-label="Timeline"><div class="tlb"><b class="rvh">Sections</b><span class="edt"><button class="btn quiet" data-e="split" title="Split at the playhead (⌘ B)" aria-label="Split">${ic("split")}<span>Split</span></button><button class="btn quiet" data-e="add" data-v="cut" title="Cut out a piece at the playhead (C)" aria-label="Cut">${ic("cut")}<span>Cut</span></button><button class="btn ico quiet" data-e="del" aria-label="Delete" title="Delete (Delete)">${ic("trash")}</button><span class="dv"></span><button class="btn quiet" data-e="snapt" id="snapb" aria-pressed="${E.snap}" title="Snap to lines and other items (N)" aria-label="Snap">${ic("magnet")}<span>Snap</span></button><button class="btn ico quiet" data-e="keys" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">${ic("keys")}</button></span><span class="grow"></span>
+  <section class="tl" aria-label="Timeline"><div class="tlb"><b class="rvh">Sections</b><span class="edt"><button class="btn quiet" data-e="split" title="${keyed("Split at the playhead (⌘ B)")}" aria-label="Split">${ic("split")}<span>Split</span></button><button class="btn quiet" data-e="add" data-v="cut" title="Cut out a piece at the playhead (C)" aria-label="Cut">${ic("cut")}<span>Cut</span></button><button class="btn ico quiet" data-e="del" aria-label="Delete" title="Delete (Delete)">${ic("trash")}</button><span class="dv"></span><button class="btn quiet" data-e="snapt" id="snapb" aria-pressed="${E.snap}" title="Snap to lines and other items (N)" aria-label="Snap">${ic("magnet")}<span>Snap</span></button><button class="btn ico quiet" data-e="keys" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">${ic("keys")}</button></span><span class="grow"></span>
     <button class="btn s quiet edt" data-e="fitz" title="Show this part (\\)">This part</button><button class="btn s quiet edt" data-e="fita" title="Show everything">All</button><button class="btn ico s quiet" data-e="tz" data-v="-1" aria-label="Smaller" title="Smaller">${ic("minus")}</button><input type="range" id="tz" min="0" max="100" step="1" aria-label="Timeline size"><button class="btn ico s quiet" data-e="tz" data-v="1" aria-label="Bigger" title="Bigger">${ic("plus")}</button></div>
     <div class="secs" id="secs"></div><div class="ov" id="ov"></div>
     <div class="trk"><div class="names" id="names"></div><div class="sclx" id="sclx"><div class="lanes" id="lanes"></div></div></div>
@@ -1048,7 +1048,7 @@ function drawSecs() {
 }
 /* the note box is the first thing in the details, in Review and in Edit, whatever is selected; the notes stand right under it (#nts), then the rest (#det). The box is made once, so his words stay while the rest is drawn again */
 const noteBox = () =>
-  `<form class="nbox" id="nbox" data-f="note"><div class="row"><label class="grow" for="rvn">Leave a note at <span class="num" id="rvt">${fmt(gt())}</span></label></div><textarea class="fld" id="rvn" rows="2" maxlength="1500" required placeholder="What should change here?">${esc(E.draft)}</textarea><button class="btn" title="Add note (⌘ Enter)">Add note</button></form>`;
+  `<form class="nbox" id="nbox" data-f="note"><div class="row"><label class="grow" for="rvn">Leave a note at <span class="num" id="rvt">${fmt(gt())}</span></label></div><textarea class="fld" id="rvn" rows="2" maxlength="1500" required placeholder="What should change here?">${esc(E.draft)}</textarea><button class="btn" title="${keyed("Add note (⌘ Enter)")}">Add note</button></form>`;
 /* the list */
 const noteRow = (n, tag) =>
   `<div class="li"><button class="btn s num" data-e="ngo" data-v="${n.id}" aria-label="Go to ${fmt(n.g)}">${fmt(n.g)}</button><div class="grow"><p style="overflow-wrap:anywhere">${esc(n.text)}</p><p class="sm dim clip1">${esc(n.line || lineText(n.g))}</p><div class="row" style="margin:4px 0 0 -8px"><button class="btn s quiet" data-e="nc1" data-v="${n.id}" aria-label="Copy the note at ${fmt(n.g)}">Copy</button><button class="btn s quiet" data-e="ndel" data-v="${n.id}" aria-label="Remove the note at ${fmt(n.g)}">Remove</button>${tag && n.st !== "new" ? `<span class="tag">Copied</span>` : ""}</div></div></div>`;
@@ -1944,6 +1944,10 @@ document.addEventListener("keydown", (e) => {
   if (m && k === "z") {
     e.preventDefault();
     return undo(e.shiftKey ? 1 : -1);
+  }
+  if (e.ctrlKey && k === "y") {
+    e.preventDefault();
+    return undo(1);
   }
   if (m) return;
   const c = e.target.closest?.(".cl");

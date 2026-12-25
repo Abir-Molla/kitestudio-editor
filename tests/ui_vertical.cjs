@@ -1,24 +1,17 @@
 /* a vertical video with a voice and captions in the editor, used with a real mouse and keyboard, on throw-away clones of vertical. Usage: node tests/ui_vertical.cjs [pictures folder] */
 const { chromium } = require("playwright-core"),
   fs = require("fs"),
-  os = require("os"),
-  path = require("path"),
-  { execFileSync: run, spawn } = require("child_process");
-const APP = path.join(__dirname, ".."),
-  PORT = +process.env.PORT || 4403,
+  { copy, npx, serve, temp } = require("./tools.cjs");
+const PORT = +process.env.PORT || 4403,
   shots = process.argv[2],
-  T = fs.realpathSync(fs.mkdtempSync(os.tmpdir() + "/kitestudio-uiv-")),
+  T = temp("kitestudio-uiv-"),
   N = "vertical",
   P = `${T}/root/${N}`;
 for (const d of ["root", "cache", "bin"]) fs.mkdirSync(`${T}/${d}`);
-run("cp", ["-R", __dirname + "/vertical", P]);
+copy(__dirname + "/vertical", P);
 if (shots) fs.mkdirSync(shots, { recursive: true });
 /* a stand-in for the renderer (the real one is checked by match.py); the app takes the cut out of its file itself */
-fs.writeFileSync(
-  T + "/bin/npx",
-  `#!/bin/bash\nwhile [ $# -gt 0 ]; do case $1 in -o) O=$2;; esac; shift; done\nexec ffmpeg -v error -y -f lavfi -i testsrc2=s=540x960:d=8:r=30 -f lavfi -i sine=d=8 -pix_fmt yuv420p "$O"\n`,
-  { mode: 0o755 },
-);
+npx(T + "/bin", `make("-f", "lavfi", "-i", "testsrc2=s=540x960:d=8:r=30", "-f", "lavfi", "-i", "sine=d=8");`);
 let n = 0,
   bad = 0;
 const ok = (name, c, more = "") => {
@@ -32,10 +25,7 @@ const ok = (name, c, more = "") => {
   J = (f) => JSON.parse(fs.readFileSync(f)),
   near = (a, b, d = 2) => Math.abs(a - b) <= d;
 (async () => {
-  const srv = spawn("python3", [APP + "/server.py", PORT], {
-    env: { ...process.env, KITESTUDIO_FOLDERS: T + "/root", KITESTUDIO_HOME: T, PATH: T + "/bin:" + process.env.PATH },
-    stdio: ["ignore", "ignore", "ignore"],
-  });
+  const srv = serve(PORT, { bin: T + "/bin", folders: [T + "/root"], KITESTUDIO_HOME: T });
   for (let i = 0; i < 80; i++) {
     try {
       await fetch(`http://localhost:${PORT}/api/projects`);
@@ -195,7 +185,7 @@ const ok = (name, c, more = "") => {
       await drag(c, 0, 150 * (await ev(() => W0)));
       const r = await ev(() => cur().rect);
       ok("and it can be dragged", near(r[1] - bx.rect[1], 150, 4), [bx.rect, r]);
-      await p.keyboard.press("Meta+z");
+      await p.keyboard.press("ControlOrMeta+z");
       await z();
       ok("undone", JSON.stringify(await ev((i) => byId(i).rect, bx.id)) === JSON.stringify(bx.rect));
     }
@@ -225,9 +215,9 @@ const ok = (name, c, more = "") => {
       const px = await ev(
         () => document.querySelectorAll(".cl.voice")[1].getBoundingClientRect().width / (byId("say/voice/1").b - byId("say/voice/1").a),
       );
-      await p.keyboard.down("Meta");
+      await p.keyboard.down("ControlOrMeta");
       await drag([r.x + r.width / 2, r.y + r.height / 2], px * 0.25);
-      await p.keyboard.up("Meta");
+      await p.keyboard.up("ControlOrMeta");
       const q = await ev(() => {
         const x = byId("say/voice/1"),
           c = M.hfcaps.findIndex((c) => c.text === "Two phrases"),
@@ -242,10 +232,10 @@ const ok = (name, c, more = "") => {
     await p.keyboard.press("Delete");
     await z();
     ok("Delete turns a phrase off", (await p.locator(".cl.voice.off").count()) === 1);
-    await p.keyboard.press("Meta+z");
+    await p.keyboard.press("ControlOrMeta+z");
     await z();
     ok("and undo brings it back", (await p.locator(".cl.voice.off").count()) === 0);
-    await p.keyboard.press("Meta+Shift+z");
+    await p.keyboard.press("ControlOrMeta+Shift+z");
     await z();
     /* the words of a caption */
     {
@@ -354,7 +344,7 @@ const ok = (name, c, more = "") => {
     await wait(300);
     {
       const f = `${P}/out/${N}-edited.mp4`,
-        s = +run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f]).toString();
+        s = +require("child_process").execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f]).toString();
       ok("the finished file is shorter by the cut", s < 7.6 && s > 6.8, s);
       ok(
         "with its captions as a file, the new words in it",

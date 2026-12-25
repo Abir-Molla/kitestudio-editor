@@ -254,7 +254,7 @@ function thingPanel(o, x, head) {
   o.innerHTML =
     head(cp ? "Copy" : "Box", cp || isChanged(x) || inkedIn(x.id).length, cp) +
     (here ? "" : `<p class="note">${ic("info")}<span class="body">Move the playhead to a moment where you see it.</span></p>`) +
-    `<div class="row wrap"><button class="btn s" data-e="copything" title="Copy (⌘ D)">${ic("copy")}Copy</button><button class="btn s" data-e="hideit" title="${cp ? "Remove" : "Hide"} (Delete)">${ic(cp ? "trash" : "eyeoff")}${cp ? "Remove" : "Hide"}</button></div>
+    `<div class="row wrap"><button class="btn s" data-e="copything" title="${keyed("Copy (⌘ D)")}">${ic("copy")}Copy</button><button class="btn s" data-e="hideit" title="${cp ? "Remove" : "Hide"} (Delete)">${ic(cp ? "trash" : "eyeoff")}${cp ? "Remove" : "Hide"}</button></div>
     <div><span class="lab">Place</span><div class="row wrap">${[
       ["up", 0, -10, "Up"],
       ["down", 0, 10, "Down"],

@@ -113,7 +113,7 @@ function rows() {
   if (S.list.length) return `<div class="empty"><h2>Nothing found</h2><p>No project has that name.</p></div>`;
   return S.folders.length
     ? `<div class="empty">${ic("film")}<h2>No projects here yet</h2><p>A HyperFrames project in ${S.folders.map((f) => `<b>${short(f)}</b>`).join(" or ")} shows up here by itself.</p><button class="btn" data-a="folders">Change the folders</button></div>`
-    : `<div class="empty">${ic("folder")}<h2>Where are your HyperFrames projects?</h2><p>Choose the folder they are in. ${esc(APP)} only reads a project. Your edits are kept in a file of their own beside it.</p><div class="row wrap" style="justify-content:center"><button class="btn pri" data-a="${WINDOW ? "pick" : "folders"}">Choose a folder</button><button class="btn" data-a="example">Try the example</button></div><p class="sm">New here? The example is a finished video you can change as you like. It is copied to your ${/Mac/.test(navigator.platform) ? "Movies" : "Videos"} folder.</p></div>`;
+    : `<div class="empty">${ic("folder")}<h2>Where are your HyperFrames projects?</h2><p>Choose the folder they are in. ${esc(APP)} only reads a project. Your edits are kept in a file of their own beside it.</p><div class="row wrap" style="justify-content:center"><button class="btn pri" data-a="${WINDOW ? "pick" : "folders"}">Choose a folder</button><button class="btn" data-a="example">Try the example</button></div><p class="sm">New here? The example is a finished video you can change as you like. It is copied to your ${MAC ? "Movies" : "Videos"} folder.</p></div>`;
 }
 async function projects() {
   const m = $("#main"),
@@ -148,19 +148,18 @@ document.addEventListener("input", (e) => {
   find = e.target.value;
   $("#plist").innerHTML = rows();
 });
-/* the Mac window has a real folder dialog; a browser has none that gives the path */
-const WINDOW = window.webkit?.messageHandlers?.kitestudio;
+/* the window of the app has a real folder dialog; a browser has none that gives the path */
 window.pickedFolder = (f) => setFolders({ add: f });
 /* the folders the projects are in */
-const short = (f) => esc(S.home && f.startsWith(S.home + "/") ? "~" + f.slice(S.home.length) : f);
+const short = (f) => esc(S.home && /^[\\/]/.test(f.slice(S.home.length)) && f.startsWith(S.home) ? "~" + f.slice(S.home.length) : f);
 function folders(why = "", typed = "") {
   const l = S.folders || [];
   drawer(
     "Project folders",
-    `<p class="mut">A folder with your HyperFrames projects in it, or one project.</p>${l.length ? `<div class="panel">${l.map((f) => `<div class="li"><span class="grow sm" style="overflow-wrap:anywhere">${short(f)}</span><button class="btn s quiet" data-a="fdel" data-v="${esc(f)}" aria-label="Take ${short(f)} off the list">Remove</button></div>`).join("")}</div>` : ""}<form data-f="folder"><label class="lab" for="fpath">Add a folder</label><div class="row"><input class="fld" id="fpath" required spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="~/Videos/my-projects" value="${esc(typed)}"><button class="btn">Add</button></div>${WINDOW ? `<button type="button" class="btn s" data-a="pick" style="margin-top:8px">${ic("folder")}Choose in Finder</button>` : ""}${why ? `<p class="sm" role="alert" style="margin-top:6px;color:var(--bad)">${esc(why)}</p>` : ""}</form>${(S.maybe || []).length ? `<div><span class="lab">Found on this computer</span>${S.maybe.map((f) => `<button class="btn s" data-a="fadd" data-v="${esc(f)}" style="max-width:100%">${ic("plus")}<span class="clip1">${short(f)}</span></button>`).join(" ")}</div>` : ""}<p class="sm mut">Removing a folder here only takes it off this list. Nothing is deleted.</p>`,
+    `<p class="mut">A folder with your HyperFrames projects in it, or one project.</p>${l.length ? `<div class="panel">${l.map((f) => `<div class="li"><span class="grow sm" style="overflow-wrap:anywhere">${short(f)}</span><button class="btn s quiet" data-a="fdel" data-v="${esc(f)}" aria-label="Take ${short(f)} off the list">Remove</button></div>`).join("")}</div>` : ""}<form data-f="folder"><label class="lab" for="fpath">Add a folder</label><div class="row"><input class="fld" id="fpath" required spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="${/Win/.test(navigator.platform) ? "C:\\Videos\\my-projects" : "~/Videos/my-projects"}" value="${esc(typed)}"><button class="btn">Add</button></div>${WINDOW ? `<button type="button" class="btn s" data-a="pick" style="margin-top:8px">${ic("folder")}${MAC ? "Choose in Finder" : "Browse"}</button>` : ""}${why ? `<p class="sm" role="alert" style="margin-top:6px;color:var(--bad)">${esc(why)}</p>` : ""}</form>${(S.maybe || []).length ? `<div><span class="lab">Found on this computer</span>${S.maybe.map((f) => `<button class="btn s" data-a="fadd" data-v="${esc(f)}" style="max-width:100%">${ic("plus")}<span class="clip1">${short(f)}</span></button>`).join(" ")}</div>` : ""}<p class="sm mut">Removing a folder here only takes it off this list. Nothing is deleted.</p>`,
   );
 }
-/* a folder the Mac window was asked to open: "open -a KiteStudio <folder>", or one dropped on its icon */
+/* a folder the window was asked to open: "open -a KiteStudio <folder>", or one dropped on its icon */
 window.openPath = async (f) => {
   try {
     const d = await api("/api/open", { path: f });
@@ -224,7 +223,7 @@ function drawTop() {
   ]
     .map((s) => `<a href="#/p/${r.b}/${s[0]}" ${c === s[0] ? 'aria-current="page"' : ""}>${s[1]}</a>`)
     .join("")}</nav><span class="grow"></span>${themeSeg()}
-  ${ed ? `<span class="saved ${E.sv === "Not saved" ? "bad" : ""}" role="status">${E.sv || "All saved"}</span><button class="btn ico quiet" data-e="undo" title="Undo (⌘Z)" aria-label="Undo" ${E.past.length ? "" : "disabled"}>${ic("undo")}</button><button class="btn ico quiet" data-e="redo" title="Redo (⇧⌘Z)" aria-label="Redo" ${E.next.length ? "" : "disabled"}>${ic("redo")}</button><button class="btn quiet ico" data-e="versions" title="Versions" aria-label="Versions">${ic("hist")}</button><a class="btn pri" href="#/p/${N}/render">Render</a>` : ""}`;
+  ${ed ? `<span class="saved ${E.sv === "Not saved" ? "bad" : ""}" role="status">${E.sv || "All saved"}</span><button class="btn ico quiet" data-e="undo" title="${keyed("Undo (⌘Z)")}" aria-label="Undo" ${E.past.length ? "" : "disabled"}>${ic("undo")}</button><button class="btn ico quiet" data-e="redo" title="${keyed("Redo (⇧⌘Z)")}" aria-label="Redo" ${E.next.length ? "" : "disabled"}>${ic("redo")}</button><button class="btn quiet ico" data-e="versions" title="Versions" aria-label="Versions">${ic("hist")}</button><a class="btn pri" href="#/p/${N}/render">Render</a>` : ""}`;
 }
 async function openProject(again) {
   const p = route().b,
@@ -330,7 +329,7 @@ function poll(my, soon) {
         run = j.job && ["wait", "run"].includes(j.job.st),
         ended = was && ["wait", "run"].includes(was.st) && !run;
       DATA.job = j.job;
-      if (ended) window.webkit?.messageHandlers?.kitestudio?.postMessage("done"); // the Mac window marks its icon
+      if (ended) WINDOW?.postMessage("done"); // the window marks its icon
       if (route().c === "render") {
         if (ended) return openProject(true);
         if (run) renDraw(DATA);

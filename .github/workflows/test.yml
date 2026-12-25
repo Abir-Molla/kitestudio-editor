@@ -10,23 +10,29 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, ubuntu-latest]
+        os: [macos-15, ubuntu-latest, windows-2025]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
+    env:
+      PYTHON: ${{ startsWith(matrix.os, 'windows') && 'python' || 'python3' }}
+      PYTHONUTF8: 1
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 24
       - name: FFmpeg
+        shell: bash
         run: |
           command -v ffmpeg && exit 0
-          if [ "$RUNNER_OS" = macOS ]; then brew install ffmpeg; else sudo apt-get update && sudo apt-get install -y ffmpeg; fi
+          if [ "$RUNNER_OS" = macOS ]; then brew install ffmpeg; elif [ "$RUNNER_OS" = Windows ]; then choco install ffmpeg -y --no-progress; else sudo apt-get update && sudo apt-get install -y ffmpeg; fi
       - run: npm ci --no-audit --no-fund
-      - run: sh tests/run.sh
+      - run: sh tests/run.sh pictures/screens
+        shell: bash
       - name: A real render, compared with the preview
         if: always()
-        run: python3 tests/match.py pictures
+        shell: bash
+        run: $PYTHON tests/match.py pictures
       - uses: actions/upload-artifact@v7
         if: always()
         with:

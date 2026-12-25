@@ -2,18 +2,16 @@
    Usage: node tests/ui_start.cjs [pictures folder] */
 const { chromium } = require("playwright-core"),
   fs = require("fs"),
-  os = require("os"),
   path = require("path"),
-  { spawn, execFileSync: run } = require("child_process");
-const APP = path.join(__dirname, ".."),
-  PORT = +process.env.PORT || 4404,
+  { copy, serve, temp } = require("./tools.cjs");
+const PORT = +process.env.PORT || 4404,
   shots = process.argv[2];
-const T = fs.realpathSync(fs.mkdtempSync(os.tmpdir() + "/kitestudio-start-"));
+const T = temp("kitestudio-start-");
 fs.mkdirSync(T + "/HyperFrames");
 fs.mkdirSync(T + "/bin");
 if (shots) fs.mkdirSync(shots, { recursive: true });
-run("cp", ["-R", __dirname + "/sample", T + "/HyperFrames/sample"]);
-run("cp", ["-R", __dirname + "/sample", T + "/HyperFrames/with space"]);
+copy(__dirname + "/sample", T + "/HyperFrames/sample");
+copy(__dirname + "/sample", T + "/HyperFrames/with space");
 let n = 0,
   bad = 0;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -24,9 +22,7 @@ const ok = (name, c, more = "") => {
   console.log("FAIL", name, String(more).slice(0, 400));
 };
 (async () => {
-  const env = { ...process.env, HOME: T, KITESTUDIO_HOME: T + "/home" };
-  delete env.KITESTUDIO_FOLDERS;
-  const srv = spawn("python3", [APP + "/server.py", PORT], { env, stdio: "ignore" });
+  const srv = serve(PORT, { home: T, KITESTUDIO_HOME: T + "/home" });
   for (let i = 0; i < 80; i++)
     try {
       await fetch(`http://localhost:${PORT}/api/projects`);
@@ -79,7 +75,7 @@ const ok = (name, c, more = "") => {
     await p.locator("#plist a.r").waitFor();
     ok("its projects are there", (await p.locator("#plist a.r").count()) === 1);
     ok("the one with a space is named", /with space/.test(await text()), await text());
-    ok("and it is remembered", JSON.parse(fs.readFileSync(T + "/home/settings.json")).folders.join() === T + "/HyperFrames");
+    ok("and it is remembered", JSON.parse(fs.readFileSync(T + "/home/settings.json")).folders.join() === path.normalize(T + "/HyperFrames"));
     await p.locator('[data-a="fdel"]').click();
     await p.getByText("Where are your HyperFrames projects?").waitFor();
     ok("taken off the list, nothing deleted", fs.existsSync(T + "/HyperFrames/sample/index.html"));

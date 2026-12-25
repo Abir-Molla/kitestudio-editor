@@ -2,21 +2,18 @@
    REAL=<folder with project clones> adds those, ONLY=1 leaves out the rest (every one is opened, a thing in it is moved and the edit is saved); OUT=<folder> keeps their edits.json. */
 const { chromium } = require("playwright-core"),
   fs = require("fs"),
-  os = require("os"),
-  path = require("path"),
-  { execFileSync: run, spawn } = require("child_process");
-const APP = path.join(__dirname, ".."),
-  PORT = +process.env.PORT || 4402,
+  { copy, npx, serve, sha, temp } = require("./tools.cjs");
+const PORT = +process.env.PORT || 4402,
   shots = process.argv[2],
-  T = fs.realpathSync(fs.mkdtempSync(os.tmpdir() + "/kitestudio-ui-")),
+  T = temp("kitestudio-ui-"),
   N = "sample",
   P = `${T}/root/${N}`,
   REAL = process.env.REAL;
 for (const d of ["root", "cache", "bin", "other"]) fs.mkdirSync(`${T}/${d}`);
-run("cp", ["-R", __dirname + "/sample", P]);
+copy(__dirname + "/sample", P);
 if (shots) fs.mkdirSync(shots, { recursive: true });
 /* the same one standing up, and one the app cannot open */
-run("cp", ["-R", P, `${T}/root/tall`]);
+copy(P, `${T}/root/tall`);
 {
   const f = `${T}/root/tall/index.html`;
   fs.writeFileSync(
@@ -29,17 +26,18 @@ run("cp", ["-R", P, `${T}/root/tall`]);
   );
   fs.rmSync(`${T}/root/tall/assets/beep.wav`);
 }
-run("cp", ["-R", P, `${T}/root/module`]);
+copy(P, `${T}/root/module`);
 {
   const f = `${T}/root/module/index.html`;
   fs.writeFileSync(f, fs.readFileSync(f, "utf8").replace("<script>\n", '<script type="module">\n'));
 }
-if (REAL) for (const d of fs.readdirSync(REAL)) run("cp", ["-cRp", `${REAL}/${d}`, `${T}/other/${d}`]);
+if (REAL) for (const d of fs.readdirSync(REAL)) fs.cpSync(`${REAL}/${d}`, `${T}/other/${d}`, { recursive: true, verbatimSymlinks: true, mode: fs.constants.COPYFILE_FICLONE });
 /* a stand-in for the renderer; the real one is checked by match.py */
-fs.writeFileSync(
-  T + "/bin/npx",
-  `#!/bin/bash\necho "$@" >> "${T}/npx.log"; cp -R . "${T}/given"\nwhile [ $# -gt 0 ]; do case $1 in -o) O=$2;; esac; shift; done\necho "50%"; sleep 1\nexec ffmpeg -v error -y -f lavfi -i testsrc2=s=640x360:d=6:r=30 -pix_fmt yuv420p "$O"\n`,
-  { mode: 0o755 },
+npx(
+  T + "/bin",
+  `fs.appendFileSync("${T}/npx.log", A.join(" ") + "\\n"); fs.cpSync(".", "${T}/given", { recursive: true });
+console.log("50%");
+setTimeout(() => make("-f", "lavfi", "-i", "testsrc2=s=640x360:d=6:r=30"), 1000);`,
 );
 let n = 0,
   bad = 0;
@@ -61,16 +59,11 @@ const files = (d) =>
       .sort()
       .map((f) => [
         f,
-        run("shasum", [`${d}/${f}`])
-          .toString()
-          .slice(0, 40),
+        sha(`${d}/${f}`),
       ]),
   );
 (async () => {
-  const srv = spawn("python3", [APP + "/server.py", PORT], {
-    env: { ...process.env, KITESTUDIO_FOLDERS: T + "/root:" + T + "/other", KITESTUDIO_HOME: T, PATH: T + "/bin:" + process.env.PATH },
-    stdio: ["ignore", "ignore", "inherit"],
-  });
+  const srv = serve(PORT, { bin: T + "/bin", folders: [T + "/root", T + "/other"], KITESTUDIO_HOME: T }, "inherit");
   for (let i = 0; i < 80; i++) {
     try {
       await fetch(`http://localhost:${PORT}/api/projects`);
@@ -230,10 +223,10 @@ const files = (d) =>
       }
       ok("selected, with its panel", (await ev(() => E.sel)) === card && (await p.locator('#insp [data-e="copything"]').isVisible()));
       await pic("wide-moved");
-      await p.keyboard.press("Meta+z");
+      await p.keyboard.press("ControlOrMeta+z");
       await z();
       ok("undone", JSON.stringify((await place(card)).map(Math.round)) === JSON.stringify(r0.map(Math.round)));
-      await p.keyboard.press("Meta+Shift+z");
+      await p.keyboard.press("ControlOrMeta+Shift+z");
       await z();
       await ev((i) => select(i), card);
       await p.locator("#r-psize").fill("130");
@@ -243,7 +236,7 @@ const files = (d) =>
         "bigger, another colour",
         near((await place(card))[2] / r0[2], 1.3, 0.03) && (await ev((i) => PL.scenes.paintOf(i).fill, card)) === "#0E8F54",
       );
-      await p.keyboard.press("Meta+d");
+      await p.keyboard.press("ControlOrMeta+d");
       await z();
       ok(
         "copied, inside the picture",

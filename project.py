@@ -3,7 +3,7 @@ The project itself is only read. The edits are in <project>/edits.json (edits.py
 so index.html and compositions/ stay as they were made."""
 import array, hashlib, html as H, json, math, os, re, shutil, subprocess, sys, time
 from pathlib import Path
-import config, edits, markup as mt
+import config, edits, markup as mt, system
 from config import CACHE, HERE, No
 # seconds between two small pictures; points a second in the drawing of a sound
 STEP, WPS = (2.0, 40)
@@ -576,7 +576,7 @@ def ready(name):
     P, f = (find(name), CACHE / name / "model.json")
     if not P or not f.exists():
         return False
-    m = json.loads(f.read_text())
+    m = json.loads(system.text(f))
     return m.get("v") == VERSION and m["key"][0] == key(P)
 
 
@@ -586,7 +586,7 @@ def prepare(name, say=lambda p, t: None):
     R = read(P)
     (C / "pages").mkdir(parents=True, exist_ok=True)
     for f in (C / "pages").glob("*.html"):
-        f.unlink()
+        system.patient(f.unlink)
     for k, h in R["pages"].items():
         (C / f"pages/{k}.html").write_text(h)
     M = model(P, R)
@@ -594,7 +594,7 @@ def prepare(name, say=lambda p, t: None):
     tmp.write_text(json.dumps(M))
     say(.3, "Making the small pictures")
     strip(P, C, M)
-    tmp.replace(C / "model.json")
+    system.over(tmp, C / "model.json")
     say(1, "Ready")
     return round(time.time() - t0, 1)
 
@@ -609,10 +609,10 @@ def strip(P, C, M):
     at.write_text(page(P.name, json.dumps(M)))
     try:
         subprocess.run(
-            [
-                "nice", "-n", "10", "node", str(HERE / "stills.cjs"), str(C), str(P), str(C / "model.part.json"),
+            **system.gently([
+                "node", HERE / "stills.cjs", C, P, C / "model.part.json",
                 json.dumps([[k, min(M["total"] - .05, k * STEP)] for k in range(n)])
-            ],
+            ]),
             check=True, capture_output=True, timeout=240
         )
     except (OSError, subprocess.SubprocessError) as e:
@@ -631,15 +631,15 @@ def strip(P, C, M):
         if not (d / f"all-{k:05d}.jpg").exists():
             shutil.copy(none, d / f"all-{k:05d}.jpg")
     subprocess.run(
-        [
-            "nice", "-n", "10", "ffmpeg", "-y", "-v", "error", "-i", str(d / "all-%05d.jpg"), "-vf",
+        **system.gently([
+            "ffmpeg", "-y", "-v", "error", "-i", str(d / "all-%05d.jpg"), "-vf",
             f"scale=192:108:force_original_aspect_ratio=decrease:flags=area,pad=192:108:(ow-iw)/2:(oh-ih)/2:0x111827,format=yuvj420p,tile=20x{math.ceil(n / 20) + 1}",
             "-frames:v", "1", "-q:v", "4", str(C / "strip.jpg")
-        ],
+        ]),
         check=True
     )
     for f in [at, *d.glob("*.jpg")]:
-        f.unlink()
+        system.patient(f.unlink)
 
 
 def layer_css(W, Hh, at="/web/fonts"):
@@ -700,15 +700,13 @@ def bake(P, data, out):
     R = read(P)
     M = model(P, R)
     E, did = placed(P, data, M)
-    shutil.rmtree(out, ignore_errors=True)
+    system.clear(out)
     out.mkdir(parents=True)
     for f in P.iterdir():
         if f.name not in (
             "out", "edited", "renders", "work", "node_modules", ".git", "edits.json", "edits-history", "review.json"
         ):
-            subprocess.run(
-                ["cp", "-cRp" if sys.platform == "darwin" else "-Rp", str(f), str(out / f.name)], check=True
-            )
+            system.copy(f, out / f.name)
     home = P.resolve()
     # a link in the project: inside it, the copy has its own; anything else is only read
     for l in [x for x in out.rglob("*") if x.is_symlink()]:

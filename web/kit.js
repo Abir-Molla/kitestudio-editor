@@ -2,6 +2,11 @@
 const $ = (s, r = document) => r.querySelector(s),
   $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+/* the keys, as they are written on this computer */
+const MAC = /Mac/.test(navigator.platform),
+  keyed = (s) => (MAC ? s : s.replace(/⇧ ?⌘ ?/g, "Ctrl Shift ").replace(/⌘ ?/g, "Ctrl ").replace(/⌥ ?/g, "Alt "));
+/* the window of the Mac or Windows app, null in a browser. It takes a word: "folder", "done" (mac/main.swift, windows/App.cs) */
+const WINDOW = window.webkit?.messageHandlers?.kitestudio || window.chrome?.webview || null;
 const r3 = (v) => Math.round(v * 1000) / 1000;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)),
   r2 = (v) => Math.round(v * 100) / 100;

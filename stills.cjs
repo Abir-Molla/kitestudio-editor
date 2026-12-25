@@ -1,6 +1,6 @@
 /* Pictures of a project as the app plays it.
    node stills.cjs <cache folder> <project folder> <model.json> <[[number, second], ...]> [folder for full-size pictures, items.json]
-   A Chrome of its own without a window. Every file comes from the disk, nothing from the network. */
+   A Chrome (or Edge on Windows) of its own without a window. Every file comes from the disk, nothing from the network. */
 const fs = require("fs"),
   path = require("path"),
   { chromium } = require("playwright-core");
@@ -43,7 +43,9 @@ const GSAP = require.resolve("gsap/dist/gsap.min.js");
       },
     });
   };
-  const b = await chromium.launch({ channel: "chrome", headless: true });
+  const start = (channel) => chromium.launch({ channel, headless: true });
+  // every Windows has Edge, which is the same inside
+  const b = await start("chrome").catch((e) => (process.platform === "win32" ? start("msedge") : Promise.reject(e)));
   const cx = await b.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: full ? 1 : 216 / Math.max(W, H) });
   await cx.route("**/*", (r) => {
     const u = decodeURIComponent(new URL(r.request().url()).pathname);

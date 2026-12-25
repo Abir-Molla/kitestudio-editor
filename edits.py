@@ -17,6 +17,7 @@ and the render both read it through this file. No edits.json = no change.
 An edit whose text or thing is not there any more gets a "check": it stays in the file and is not rendered until it is placed again."""
 import hashlib, html, json, math
 from pathlib import Path
+import system
 FOOT = ("blur", "cover", "cut", "sound")
 TYPES = ("zoom", "box", "arrow", "text", *FOOT)
 PROPS = {
@@ -69,7 +70,7 @@ def read(P):
     f = Path(P) / "edits.json"
     if not f.exists():
         return None
-    d = json.loads(f.read_text())
+    d = json.loads(system.text(f))
     if d.get("version") != 1 or not all((isinstance(d.get(k, []), list) for k in ("add", "change", "remove"))):
         raise ValueError("edits.json is not a version 1 edits file")
     if not ours(d):

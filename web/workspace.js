@@ -365,7 +365,7 @@ Object.assign(EA, {
     drawLanes();
   },
   keys: () =>
-    drawer("Keyboard shortcuts", `<dl class="kb">${KEYS.map((k) => `<div><dt>${k[0]}</dt><dd>${k[1]}</dd></div>`).join("")}</dl>`),
+    drawer("Keyboard shortcuts", `<dl class="kb">${KEYS.map((k) => `<div><dt>${k[0]}</dt><dd>${keyed(k[1])}</dd></div>`).join("")}</dl>`),
 });
 const stepTh = (d) => {
   SZ.vth = Math.round(clamp(getSz("vth") + d * 40, ...limits("vth")));
@@ -404,7 +404,7 @@ document.addEventListener("contextmenu", (e) => {
   ]
     .filter((o) => x.type !== "sound" || o[0] !== "split")
     .filter((o) => true)
-    .map((o) => `<button role="menuitem" data-e="${o[0]}">${ic(o[1])}<span class="grow">${o[2]}</span><kbd>${o[3]}</kbd></button>`)
+    .map((o) => `<button role="menuitem" data-e="${o[0]}">${ic(o[1])}<span class="grow">${o[2]}</span><kbd>${keyed(o[3])}</kbd></button>`)
     .join("");
   document.body.append(m);
   m.style.left = Math.min(e.clientX, innerWidth - m.offsetWidth - 8) + "px";

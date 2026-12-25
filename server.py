@@ -1,11 +1,11 @@
 """The app: watch a HyperFrames project, change it by hand, render it. It listens on this computer only.
 Files stay the truth: <project>/edits.json (the edits), <project>/edits-history/ (versions), <project>/review.json (notes).
 Usage: python3 server.py [port]"""
-import json, mimetypes, os, re, shutil, signal, subprocess, sys, threading, time, traceback, wave
+import json, mimetypes, os, re, shutil, subprocess, sys, threading, time, traceback, wave
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlparse
-import config, edits, project
+import config, edits, project, system
 from config import CACHE, HERE, No
 PORT = 4370
 LOCK = threading.RLock()
@@ -17,8 +17,9 @@ QUEUE = threading.Semaphore(1)
 MIN_FREE = 6e9
 GSAP = HERE / "node_modules/gsap/dist/gsap.min.js"
 mimetypes.add_type("font/woff2", ".woff2")
-mimetypes.add_type("text/javascript", ".js")
-mimetypes.add_type("image/svg+xml", ".svg")
+# Windows takes these from the registry, where another program may have changed them
+for k, v in {".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".svg": "image/svg+xml", ".wav": "audio/wav", ".mp3": "audio/mpeg", ".mp4": "video/mp4"}.items():
+    mimetypes.add_type(v, k)
 
 
 class Bad(Exception):
@@ -28,14 +29,14 @@ class Bad(Exception):
 
 
 def J(f, default=None):
-    return json.loads(f.read_text()) if f.exists() else default
+    return json.loads(system.text(f)) if f.exists() else default
 
 
 def save(f, data):
     f.parent.mkdir(exist_ok=True)
     t = f.with_name(f".{f.name}.{threading.get_ident()}.tmp")
     t.write_text(json.dumps(data, indent=1, ensure_ascii=False))
-    t.replace(f)
+    system.over(t, f)
 
 
 def model(P):
@@ -93,7 +94,7 @@ def maybe():
 
 def rev(P):
     f = P / "edits.json"
-    return edits.code(f.read_text()) if f.exists() else "none"
+    return edits.code(system.text(f)) if f.exists() else "none"
 
 
 def scene_items(M):
@@ -367,6 +368,7 @@ class Job:
                     raise InterruptedError
                 self.st = "run"
                 self.t0 = time.time()
+                system.awake(True)
                 getattr(self, self.kind)()
                 self.st = "done"
                 self.p = 1.0
@@ -379,6 +381,7 @@ class Job:
             if not isinstance(e, No):
                 traceback.print_exc()
         finally:
+            system.awake(False)
             self.t1 = time.time()
 
     def say(self, p, t):
@@ -389,12 +392,8 @@ class Job:
 
     def program(self, cmd, log, cwd):
         """one program of a render, in its own group so Stop ends all of it"""
-        awake = ["caffeinate", "-i"] if shutil.which("caffeinate") else []
         with open(log, "w") as w:
-            self.proc = subprocess.Popen(
-                [*awake, "nice", "-n", "5", *map(str, cmd)], cwd=cwd, stdin=subprocess.DEVNULL, stdout=w,
-                stderr=subprocess.STDOUT, start_new_session=True
-            )
+            self.proc = system.start(cmd, cwd=cwd, stdin=subprocess.DEVNULL, stdout=w, stderr=subprocess.STDOUT)
             p0 = self.p
             while self.proc.poll() is None:
                 if self.stopped:
@@ -411,10 +410,8 @@ class Job:
             raise RuntimeError((log.read_text(errors="ignore").strip() or "The render stopped")[-400:])
 
     def kill(self):
-        try:
-            os.killpg(self.proc.pid, signal.SIGTERM)
-        except (ProcessLookupError, AttributeError):
-            pass
+        if self.proc:
+            system.end(self.proc)
 
     def stop(self):
         self.stopped = True
@@ -458,19 +455,23 @@ class Job:
             if E.cuts:
                 cut, line = project.shorter(new, E.cuts, total, fps)
                 self.program(line, C / "cut.log", W)
-                cut.replace(new)
+                system.over(cut, new, 20)
             q = project.level(P, new)
             if q:
                 self.program(q[1], C / "level.log", W)
-                q[0].replace(new)
+                system.over(q[0], new, 20)
             if abs(length(new) - E.warp(total)) > 1:
                 raise RuntimeError("The new file is broken or too short. The one before is still there.")
-            new.replace(F)
+            try:
+                system.over(new, F, 20)
+            except PermissionError:
+                raise No(f"{F.name} is open in another program, so the new one could not take its place. Close it there and render again.")
             # the captions as a file too, when the first video has them
             if any((f != srt for f in (P / "out").glob("*.srt"))):
                 srt.write_text(project.subtitles(P, data))
         finally:
-            [new.with_name(new.stem + k).unlink(missing_ok=True) for k in (".mp4", "-cut.mp4", "-level.mp4")]
+            for k in (".mp4", "-cut.mp4", "-level.mp4"):
+                system.patient(lambda: new.with_name(new.stem + k).unlink(missing_ok=True))
             shutil.rmtree(W, ignore_errors=True)
         save(C / "rendered.json", {"at": time.time(), "rev": rv})
         self.text = "Ready to watch"
@@ -550,15 +551,13 @@ class H(BaseHTTPRequestHandler):
         self.end_headers()
         if self.command == "HEAD":
             return
-        with open(f, "rb") as r:
-            r.seek(a)
-            left = b - a + 1
-            while left > 0:
-                q = r.read(min(1 << 18, left))
-                if not q:
-                    break
-                self.wfile.write(q)
-                left -= len(q)
+        left = b - a + 1
+        for q in system.pieces(f, a, left):
+            self.wfile.write(q)
+            left -= len(q)
+        # less than was said: only a new connection makes that clear to the browser
+        if left:
+            self.close_connection = True
 
     def guard(self, post=False):
         """only pages opened on this computer may talk to the app (a website in another tab may not)"""
@@ -746,6 +745,8 @@ class Srv(ThreadingHTTPServer):
     daemon_threads = True
     # a page with many scenes asks for many files at once; the default of 5 dropped some of them
     request_queue_size = 256
+    # on Windows this would let a second server take the same port
+    allow_reuse_address = not system.WIN
 
     def handle_error(self, request, address):
         """a browser that closes a connection early is nothing to write about"""
@@ -754,6 +755,12 @@ class Srv(ThreadingHTTPServer):
 
 
 def main():
+    if system.WIN and not sys.flags.utf8_mode:
+        # Windows would read every file in the letters of its own country
+        sys.exit(subprocess.call([sys.executable, "-X", "utf8", *sys.argv]))
+    if os.environ.get("KITESTUDIO_LOG"):
+        # the Windows app has no other way to keep what is printed
+        sys.stdout = sys.stderr = open(os.environ["KITESTUDIO_LOG"], "w", buffering=1)
     port = int(sys.argv[1]) if len(sys.argv) > 1 else PORT
     CACHE.mkdir(parents=True, exist_ok=True)
     if config.needs():

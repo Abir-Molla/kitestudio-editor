@@ -2,22 +2,24 @@
 Everything of the app itself is in ~/.kitestudio (KITESTUDIO_HOME names another place): settings.json and the previews it made."""
 import json, os, platform, shutil, subprocess, sys
 from pathlib import Path
+import system
 HERE = Path(__file__).resolve().parent
 HOME = Path(os.environ.get("KITESTUDIO_HOME") or Path.home() / ".kitestudio").expanduser()
 CACHE = HOME / "cache"
 SETTINGS = HOME / "settings.json"
 # an app that is opened with a double click does not get the PATH of the terminal
-os.environ["PATH"] = os.pathsep.join(
-    dict.fromkeys(
-        [*os.environ.get("PATH", "").split(os.pathsep), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"]
+if not system.WIN:
+    os.environ["PATH"] = os.pathsep.join(
+        dict.fromkeys([*os.environ.get("PATH", "").split(os.pathsep), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"])
     )
-)
 
 TOOLS = ("node", "npx", "ffmpeg", "ffprobe")
 
 
 def shell_path():
     """people who use nvm, Volta, MacPorts and the like have their programs in places only their shell knows. Asked only when something is missing"""
+    if system.WIN:
+        return system.find_new()
     sh = os.environ.get("SHELL") or "/bin/zsh"
     try:
         out = subprocess.run(
@@ -43,7 +45,7 @@ def folders():
     if own is not None:
         return [Path(p).expanduser() for p in own.split(os.pathsep) if p]
     try:
-        return [Path(p) for p in json.loads(SETTINGS.read_text())["folders"]]
+        return [Path(p) for p in json.loads(system.text(SETTINGS))["folders"]]
     except (OSError, ValueError, KeyError, TypeError):
         return []
 
@@ -54,13 +56,13 @@ def keep(l):
     HOME.mkdir(parents=True, exist_ok=True)
     tmp = SETTINGS.with_suffix(".tmp")
     tmp.write_text(json.dumps({"folders": [str(p) for p in l]}, indent=1))
-    tmp.replace(SETTINGS)
+    system.over(tmp, SETTINGS)
 
 
 def add(text):
     p = Path(str(text).strip().strip("'\"")).expanduser()
     if not p.is_absolute():
-        raise No("Write the whole path of the folder, for example ~/Videos/my-projects")
+        raise No("Write the whole path of the folder, for example " + (r"C:\Videos\my-projects" if system.WIN else "~/Videos/my-projects"))
     if not p.is_dir():
         raise No("There is no folder at that place")
     if p in (Path.home(), Path(p.anchor)):
@@ -81,12 +83,15 @@ def needs():
     """the programs that are missing, with what they are for"""
     mac = sys.platform == "darwin"
     out = []
+    # also when the person just installed one and asks again
+    if system.WIN and not all(map(shutil.which, TOOLS)):
+        system.find_new()
     if not (shutil.which("ffmpeg") and shutil.which("ffprobe")):
         out.append(
             {
                 "name": "FFmpeg", "why": "It reads the sound and finishes the video.",
-                "how": ("Open Terminal, paste this line and press Return:" if platform.machine() == "arm64" else "Open Terminal, paste this line and press Return. On a Mac with Intel it can take an hour, because it is built on your Mac:") if mac else "Install it with the package manager of your system.",
-                **({"copy": "brew install ffmpeg", "link": "https://brew.sh", "label": "Terminal says brew is not found? Get Homebrew first"} if mac else {})
+                "how": ("Open Terminal, paste this line and press Return:" if platform.machine() == "arm64" else "Open Terminal, paste this line and press Return. On a Mac with Intel it can take an hour, because it is built on your Mac:") if mac else "Right-click the Start button and choose Terminal or PowerShell. Paste this line, press Enter, and answer Y if it asks:" if system.WIN else "Install it with the package manager of your system.",
+                **({"copy": "brew install ffmpeg", "link": "https://brew.sh", "label": "Terminal says brew is not found? Get Homebrew first"} if mac else {"copy": "winget install --id Gyan.FFmpeg -e", "link": "https://ffmpeg.org/download.html#build-windows", "label": "It says winget is not found? Get FFmpeg by hand"} if system.WIN else {})
             }
         )
     if not (shutil.which("node") and shutil.which("npx")):
