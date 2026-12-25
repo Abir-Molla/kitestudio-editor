@@ -1,10 +1,12 @@
 {
   "name": "kitestudio",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "A timeline editor for HyperFrames projects: change a finished motion by hand and render it.",
   "license": "MIT",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "start": "python3 server.py",
     "test": "sh tests/run.sh"

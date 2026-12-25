@@ -132,6 +132,36 @@ const ok = (name, c, more = "") => {
     await p.locator('[data-a="again"]').first().click();
     await p.getByText("is not on this computer").first().waitFor({ state: "detached" });
     ok("and the note goes when it is there", true);
+    // Claude Code is here, Codex is not
+    const skill = T + "/.claude/skills/open-hyperframes-in-kitestudio/SKILL.md",
+      drawerSays = (x) => p.locator(".drawer").getByText(x).first().waitFor();
+    fs.mkdirSync(T + "/.claude");
+    await p.locator('[data-a="agents"]').click();
+    await drawerSays("Not added");
+    await each("agents");
+    await p.locator('[data-a="teach"][data-v]').click();
+    await drawerSays("Added");
+    ok("the instruction is there", fs.readFileSync(skill, "utf8").includes("open -a KiteStudio"));
+    ok("nothing for a program that is not here", !fs.existsSync(T + "/.agents"));
+    await p.locator('.drawer [data-a="teach"]').click();
+    await drawerSays("Not added");
+    ok("and it goes away again", !fs.existsSync(skill));
+    await p.keyboard.press("Escape");
+    // what the Mac window calls when a folder is opened with it
+    await p.evaluate((f) => openPath(f), T + "/HyperFrames/with space");
+    await drawerSays("special letter");
+    await each("notopen");
+    await p.evaluate((f) => openPath(f), T + "/HyperFrames/sample");
+    ok("a project opens in the editor", (await p.evaluate(() => location.hash)) === "#/p/sample/edit");
+    await p.locator("#ed .tl").waitFor({ timeout: 40000 });
+    // edits this app did not make
+    const ef = T + "/HyperFrames/sample/edits.json",
+      other = JSON.stringify({ version: 1, project: "sample", add: [], change: [], remove: [{ id: "zoom/1" }] });
+    fs.writeFileSync(ef, other);
+    await p.reload();
+    await p.getByText("This project has edits from another app").first().waitFor({ timeout: 40000 });
+    await each("another");
+    ok("and they stay as they are", fs.readFileSync(ef, "utf8") === other);
     for (const [h, o] of [
       [`evil.test:${PORT}`, 403],
       [`localhost:${PORT}`, 200],

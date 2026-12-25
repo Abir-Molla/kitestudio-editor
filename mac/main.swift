@@ -23,6 +23,7 @@ let logFile = NSHomeDirectory() + "/Library/Logs/\(name).log"
 final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
     var window: NSWindow!, web: WKWebView!, timer: Timer?, server: Process?
     var loaded = false, misses = 0, starts: [Date] = [], quitting = false
+    var wanted: String?, ready = false                                            // a folder to open, and whether the page can do it
     let net: URLSession = { let c = URLSessionConfiguration.ephemeral; c.timeoutIntervalForRequest = 4; return URLSession(configuration: c) }()
 
     func applicationDidFinishLaunching(_ n: Notification) {
@@ -46,6 +47,26 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
         check()
         timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.check() }
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    // ---- a project from outside: "open -a KiteStudio <folder>", or a folder dropped on the icon
+    func application(_ a: NSApplication, open urls: [URL]) {
+        guard let u = urls.first(where: { $0.isFileURL }) else { return }
+        wanted = u.path
+        openWanted()
+    }
+    func openWanted() {
+        guard ready, let f = wanted else { return }
+        wanted = nil
+        if window.isMiniaturized { window.deminiaturize(nil) }
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        web.callAsyncJavaScript("openPath(f)", arguments: ["f": f], in: nil, in: .page)
+    }
+    func webView(_ w: WKWebView, didStartProvisionalNavigation n: WKNavigation!) { ready = false }
+    func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
+        ready = w.url?.absoluteString.hasPrefix(base + "/") ?? false
+        openWanted()
     }
 
     // ---- the server
@@ -172,6 +193,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
     @objc func normal() { web.pageZoom = 1 }
     @objc func guide() { NSWorkspace.shared.open(URL(string: "https://github.com/Abir-Molla/kitestudio-editor/blob/main/docs/GUIDE.md")!) }
     @objc func problem() { NSWorkspace.shared.open(URL(string: "https://github.com/Abir-Molla/kitestudio-editor/issues")!) }
+    @objc func agents() { if ready { web.evaluateJavaScript("agents()") } }
     @objc func projects() { if loaded { web.evaluateJavaScript("location.hash = '#/'") } }
     func menu() -> NSMenu {
         let bar = NSMenu()
@@ -186,7 +208,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
         _ = add(name, [("About \(name)", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), "", cmd), ("-", nil, "", cmd), ("Hide \(name)", #selector(NSApplication.hide(_:)), "h", cmd), ("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]), ("-", nil, "", cmd), ("Quit \(name)", #selector(NSApplication.terminate(_:)), "q", cmd)])
         _ = add("Edit", [("Undo", Selector(("undo:")), "z", cmd), ("Redo", Selector(("redo:")), "z", [.command, .shift]), ("-", nil, "", cmd), ("Cut", #selector(NSText.cut(_:)), "x", cmd), ("Copy", #selector(NSText.copy(_:)), "c", cmd), ("Paste", #selector(NSText.paste(_:)), "v", cmd), ("Select All", #selector(NSText.selectAll(_:)), "a", cmd)])
         _ = add("View", [("Projects", #selector(projects), "", cmd), ("Reload", #selector(reload), "r", cmd), ("-", nil, "", cmd), ("Bigger Text", #selector(bigger), "+", cmd), ("Smaller Text", #selector(smaller), "-", cmd), ("Normal Size", #selector(normal), "0", cmd), ("-", nil, "", cmd), ("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control])])
-        let help = add("Help", [("How to Use \(name)", #selector(guide), "?", cmd), ("Report a Problem", #selector(problem), "", cmd)])
+        let help = add("Help", [("How to Use \(name)", #selector(guide), "?", cmd), ("Open from Claude or ChatGPT", #selector(agents), "", cmd), ("Report a Problem", #selector(problem), "", cmd)])
         NSApp.helpMenu = help
         NSApp.windowsMenu = add("Window", [("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m", cmd), ("Zoom", #selector(NSWindow.performZoom(_:)), "", cmd), ("Close", #selector(NSWindow.performClose(_:)), "w", cmd)])
         return bar

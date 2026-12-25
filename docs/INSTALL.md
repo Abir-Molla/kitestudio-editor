@@ -109,7 +109,7 @@ Download the new version and drag it onto Applications again. Click **Replace**.
 
 ## Remove it
 
-Drag KiteStudio from Applications to the Trash. Its settings are in a hidden folder, `.kitestudio` in your home folder, and you can delete that too. Your projects stay as they are.
+Did you add the instruction for Claude or ChatGPT? Remove it first, in the window **Claude and ChatGPT**. Then drag KiteStudio from Applications to the Trash. Its settings are in a hidden folder, `.kitestudio` in your home folder, and you can delete that too. Your projects stay as they are.
 
 ## Linux, or from the source
 

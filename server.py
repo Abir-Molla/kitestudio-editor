@@ -71,7 +71,7 @@ def projects():
     fs = config.folders()
     return {
         "projects": out, "home": str(Path.home()), "folders": list(map(str, fs)), "skipped": no, "needs": config.needs(),
-        "maybe": [] if fs else maybe()
+        "maybe": [] if fs else maybe(), "agents": [{k: v for k, v in a.items() if k != "file"} for a in config.agents()]
     }
 
 
@@ -162,16 +162,19 @@ def same_build(P, M, b):
 def state(P):
     M = model(P)
     broken = None
+    foreign = False
     try:
         E = placed(P, edits.read(P) or {}, M)
     except Exception as e:
         broken = str(e)[:200]
+        foreign = isinstance(e, edits.Foreign)
         E = edits.Edits(P, {}, M["total"])
     for x in E.stale:
         x.setdefault("type", x["id"].split("/")[0])
     return {
         "rev": rev(P), "items": to_items(M, E),
-        "stale": [{k: v for k, v in x.items() if k != "raw"} for x in E.stale], "broken": broken
+        "stale": [{k: v for k, v in x.items() if k != "raw"} for x in E.stale], "broken": broken,
+        "foreign": foreign
     }
 
 
@@ -668,6 +671,11 @@ class H(BaseHTTPRequestHandler):
             if b.get("remove"):
                 config.remove(b["remove"])
             return self.send(200, projects())
+        if q == ["api", "open"]:
+            return self.send(200, {"open": project.open_(b.get("path") or ""), **projects()})
+        if q == ["api", "agents"]:
+            config.teach(b.get("on") is True)
+            return self.send(200, projects())
         if q == ["api", "example"]:
             config.example()
             return self.send(200, projects())
@@ -687,6 +695,8 @@ class H(BaseHTTPRequestHandler):
         if a in ("edits", "restore", "render", "versions"):
             try:
                 edits.read(P)
+            except edits.Foreign:
+                raise Bad(409, "This project has edits from another app. Nothing was written over them.", broken=True)
             except Exception:
                 raise Bad(409, "edits.json is damaged. Nothing was written over it.", broken=True)
         if a == "edits":

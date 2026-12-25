@@ -84,6 +84,7 @@ Also:
 - **Voice:** every phrase is a clip. Move it, turn it down or off, and its caption goes along
 - **Sounds** from your own project's `assets/sfx` folder (WAV)
 - **Notes** at any second
+- **Open from Claude Code or ChatGPT:** say “Open this video in KiteStudio”. [How to turn it on](docs/GUIDE.md#open-it-from-claude-or-chatgpt)
 - **Undo**, redo and named versions
 - **Render** with the HyperFrames version your project was made with
 - Light and dark
@@ -101,6 +102,11 @@ KiteStudio sends nothing anywhere and answers only on your own computer. The int
 <details><summary><b>Do I need HyperFrames?</b></summary><br>
 
 You need a project made with it, for example by an AI agent or by hand. KiteStudio does not make new videos, it changes finished ones. The app gets HyperFrames by itself for the first render. To look around without a project, click **Try the example**.
+</details>
+
+<details><summary><b>I make my videos with Claude Code or ChatGPT. How do I open them here?</b></summary><br>
+
+Go on making them the same way, with HyperFrames. In KiteStudio click **Claude and ChatGPT**, then **Add the instruction**, once. From then on you can say “Open this video in KiteStudio”. More in the [guide](docs/GUIDE.md#open-it-from-claude-or-chatgpt).
 </details>
 
 <details><summary><b>Is the warning on the Mac dangerous?</b></summary><br>

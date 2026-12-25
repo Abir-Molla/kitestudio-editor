@@ -85,6 +85,32 @@ def find(name):
     return next((d for d in around() if d.name == name and is_project(d)), None) if NAME.match(name or "") else None
 
 
+def open_(text):
+    """a folder (or a file in it) that something outside the app asks to open -> the name of the project, None for a folder with projects in it"""
+    p = Path(str(text)).expanduser()
+    if not p.is_absolute() or not p.exists():
+        raise config.No(f"There is nothing at {p}")
+    if p.is_file():
+        p = p.parent
+    if not is_project(p):
+        try:
+            some = any((is_project(d) for d in p.iterdir()))
+        except OSError:
+            raise config.No(f"The app may not read {p}")
+        if not some:
+            raise config.No(f"There is no HyperFrames project in {p}. A project is a folder with an index.html that has a composition in it.")
+        config.add(p)
+        return None
+    if not NAME.match(p.name):
+        raise config.No(f"The folder name “{p.name}” has a space or a special letter in it. Rename it with letters, numbers, dots and dashes only, then open it again.")
+    there = find(p.name)
+    if there and not there.samefile(p):
+        raise config.No(f"Another project with the name {p.name} is already here, in {there.parent}. Give one of the two folders another name.")
+    if not there:
+        config.add(p)
+    return p.name
+
+
 def all_():
     """(every project there is, the newest first; the names the app cannot use: a space or a special letter, or the same name twice)"""
     out, no = ({}, [])

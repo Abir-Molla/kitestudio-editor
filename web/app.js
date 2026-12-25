@@ -80,7 +80,7 @@ document.addEventListener(
 /* ---- all projects ---- */
 let find = "";
 const LISTHEAD = () =>
-  `<div class="head"><div class="grow"><h1>Projects</h1><p>Open a project to watch it, change it and render it.</p></div>${S.list?.length ? `<input class="fld" id="find" type="search" placeholder="Find by name" aria-label="Find a project" value="${esc(find)}" style="width:220px">` : ""}<button class="btn" data-a="folders">${ic("folder")}Folders</button></div>`;
+  `<div class="head"><div class="grow"><h1>Projects</h1><p>Open a project to watch it, change it and render it.</p></div>${S.list?.length ? `<input class="fld" id="find" type="search" placeholder="Find by name" aria-label="Find a project" value="${esc(find)}" style="width:220px">` : ""}<button class="btn" data-a="folders">${ic("folder")}Folders</button>${S.agents ? `<button class="btn" data-a="agents">${ic("note")}Claude and ChatGPT</button>` : ""}</div>`;
 /* folders whose name the app cannot use */
 const skipped = () =>
   S.skipped?.length
@@ -141,6 +141,7 @@ const takeList = (d) => {
   S.maybe = d.maybe;
   S.skipped = d.skipped;
   S.home = d.home;
+  S.agents = d.agents;
 };
 document.addEventListener("input", (e) => {
   if (e.target.id !== "find") return;
@@ -157,6 +158,38 @@ function folders(why = "", typed = "") {
   drawer(
     "Project folders",
     `<p class="mut">A folder with your HyperFrames projects in it, or one project.</p>${l.length ? `<div class="panel">${l.map((f) => `<div class="li"><span class="grow sm" style="overflow-wrap:anywhere">${short(f)}</span><button class="btn s quiet" data-a="fdel" data-v="${esc(f)}" aria-label="Take ${short(f)} off the list">Remove</button></div>`).join("")}</div>` : ""}<form data-f="folder"><label class="lab" for="fpath">Add a folder</label><div class="row"><input class="fld" id="fpath" required spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="~/Videos/my-projects" value="${esc(typed)}"><button class="btn">Add</button></div>${WINDOW ? `<button type="button" class="btn s" data-a="pick" style="margin-top:8px">${ic("folder")}Choose in Finder</button>` : ""}${why ? `<p class="sm" role="alert" style="margin-top:6px;color:var(--bad)">${esc(why)}</p>` : ""}</form>${(S.maybe || []).length ? `<div><span class="lab">Found on this computer</span>${S.maybe.map((f) => `<button class="btn s" data-a="fadd" data-v="${esc(f)}" style="max-width:100%">${ic("plus")}<span class="clip1">${short(f)}</span></button>`).join(" ")}</div>` : ""}<p class="sm mut">Removing a folder here only takes it off this list. Nothing is deleted.</p>`,
+  );
+}
+/* a folder the Mac window was asked to open: "open -a KiteStudio <folder>", or one dropped on its icon */
+window.openPath = async (f) => {
+  try {
+    const d = await api("/api/open", { path: f });
+    takeList(d);
+    const to = d.open ? `#/p/${d.open}/edit` : "#/projects";
+    if (location.hash !== to) location.hash = to;
+    else if (!d.open) render();
+  } catch (e) {
+    drawer(
+      "This did not open",
+      `<div class="note warn">${ic("warn")}<div class="body"><p style="overflow-wrap:anywhere">${esc(e.message)}</p></div></div>`,
+    );
+  }
+};
+/* the instruction with which Claude Code and ChatGPT open a project here */
+async function agents(on) {
+  let why = "";
+  try {
+    takeList(await api(...(on === undefined ? ["/api/projects"] : ["/api/agents", { on }])));
+  } catch (e) {
+    why = e.message;
+  }
+  const l = S.agents || [],
+    can = l.some((a) => a.here),
+    has = l.some((a) => a.on),
+    todo = l.some((a) => a.here && (!a.on || a.old));
+  drawer(
+    "Open from Claude or ChatGPT",
+    `<p>Tell Claude Code or ChatGPT <b>“Open this video in ${esc(APP)}”</b> and it opens here, ready to change.</p><p class="mut">For that they need a short instruction on this computer. ${esc(APP)} adds it as one text file for each. Nothing is sent anywhere.</p><div class="panel">${l.map((a) => `<div class="li"><span class="grow">${esc(a.name)}</span>${a.on && !a.old ? `<span class="tag ok">${ic("check")}Added</span>` : a.on ? `<span class="tag warn">New version</span>` : `<span class="tag">${a.here ? "Not added" : "Not on this computer"}</span>`}</div>`).join("")}</div>${why ? `<p class="sm" role="alert" style="color:var(--bad)">${esc(why)}</p>` : ""}<div class="row wrap">${todo ? `<button class="btn pri" data-a="teach" data-v="1">${has ? "Update" : "Add the instruction"}</button>` : ""}${has ? `<button class="btn" data-a="teach">Remove</button>` : ""}</div>${can ? `<p class="sm mut">For ChatGPT it works in Codex, which can use your computer. A normal chat cannot open an app.</p>` : `<p class="sm mut">Neither was found here. Install Claude Code or Codex first, then come back.</p>`}`,
   );
 }
 async function setFolders(d) {
@@ -402,6 +435,8 @@ function renDraw(d) {
 /* ---- actions ---- */
 const A = {
   folders: () => folders(),
+  agents: () => agents(),
+  teach: (v) => agents(!!v),
   pick: () => WINDOW.postMessage("folder"),
   example: async (v, b) => {
     if (b) b.disabled = true;

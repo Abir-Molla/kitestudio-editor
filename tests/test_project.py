@@ -357,6 +357,70 @@ class Project(unittest.TestCase):
         (self.P / "edits.json").write_text("{")
         st = server.state(self.P)
         self.assertTrue(st["broken"])
+        self.assertFalse(st["foreign"])
+
+    def test_edits_of_another_app_are_left_alone(self):
+        f = self.P / "edits.json"
+        at = {"part": "all", "footage": 1, "rec": ""}
+        cut = {"id": "e-1", "type": "cut", "start": at, "end": {**at, "footage": 2}}
+        whole = {"version": 1, "project": "my-motion", "add": [cut], "change": [], "remove": []}
+        f.write_text(json.dumps(whole))
+        self.assertFalse(server.state(self.P)["broken"])
+        for other in (
+            {"add": [{**cut, "mid": ["1"]}]}, {"add": [{**cut, "type": "speed"}]}, {"remove": [{"id": "zoom/1"}]},
+            {"add": [{**cut, "start": {**at, "part": "Intro"}}]}, {"change": [{"id": "zoom/3", "was": "1"}]}
+        ):
+            f.write_text(json.dumps({**whole, **other}))
+            was = f.read_bytes()
+            st = server.state(self.P)
+            self.assertTrue(st["broken"] and st["foreign"], other)
+            with self.assertRaises(edits.Foreign):
+                server.write_edits(self.P, {"rev": st["rev"], "key": self.M["key"][0], "items": []})
+            self.assertEqual(f.read_bytes(), was)
+
+    def test_opened_from_outside(self):
+        """open -a KiteStudio <folder>"""
+        with mock.patch.dict(os.environ), mock.patch.object(config, "SETTINGS", T / "s.json"), mock.patch.object(config, "HOME", T):
+            del os.environ["KITESTUDIO_FOLDERS"]
+            self.assertEqual(project.open_(self.P), "my-motion")
+            self.assertEqual(project.open_(self.P / "index.html"), "my-motion")
+            self.assertEqual(config.folders(), [self.P])
+            shutil.copytree(SAMPLE, R2 / "my-motion")
+            shutil.copytree(SAMPLE, R2 / "two words")
+            (R2 / "empty").mkdir()
+            for p, why in (
+                (R2 / "my-motion", "Another project"), (R2 / "two words", "a space"), (R2 / "empty", "no HyperFrames"),
+                (R2 / "gone", "nothing at"), ("some/place", "nothing at")
+            ):
+                with self.assertRaisesRegex(config.No, why):
+                    project.open_(p)
+            self.assertEqual(config.folders(), [self.P])
+            self.assertIsNone(project.open_(R2))
+            self.assertEqual(config.folders(), [self.P, R2])
+            (T / "s.json").unlink()
+
+    def test_the_instruction_for_claude_and_codex(self):
+        h = T / "person"
+        mine = h / ".claude/skills/other/SKILL.md"
+        mine.parent.mkdir(parents=True)
+        mine.write_text("mine")
+        c, x = (h / f"{d}/skills/open-hyperframes-in-kitestudio/SKILL.md" for d in (".claude", ".agents"))
+        see = lambda: [(a["here"], a["on"], a["old"]) for a in config.agents()]
+        with mock.patch.object(Path, "home", lambda: h):
+            config.teach(True)
+            self.assertEqual(see(), [(True, True, False), (False, False, False)])
+            (h / ".codex").mkdir()
+            c.write_text("an older one")
+            self.assertEqual(see(), [(True, True, True), (True, False, False)])
+            config.teach(True)
+            self.assertEqual(c.read_bytes(), config.SKILL.read_bytes())
+            self.assertEqual(x.read_bytes(), config.SKILL.read_bytes())
+            config.teach(False)
+            self.assertFalse(c.parent.exists() or x.parent.exists())
+            self.assertEqual(mine.read_text(), "mine")
+        head = config.SKILL.read_text().split("---")[1]
+        self.assertRegex(head, r"\nname: open-hyperframes-in-kitestudio\n")
+        self.assertLess(len(head), 1024)
 
 
 class Parity(unittest.TestCase):

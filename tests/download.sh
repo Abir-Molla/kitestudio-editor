@@ -56,6 +56,14 @@ f=~/Movies/"KiteStudio examples"/harbor-launch/out/harbor-launch-edited.mp4
 s="$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$f")" || fail "no video"
 awk "BEGIN{exit !($s>17 && $s<18.5)}" || fail "the video is $s seconds"; ok "rendered, $s seconds"
 shot after
+# what Claude Code and ChatGPT do: open one project by command, with the app closed and with it open
+mkdir -p /tmp/one && cp -R tests/sample /tmp/one/by-command && cp -R tests/sample /tmp/one/by-command-2
+opened() { for i in $(seq 40); do [ "$(get "/api/p/$1" | field 'd["ready"]' 2>/dev/null)" = True ] && return 0; sleep 1; done; return 1; }
+open -a KiteStudio /tmp/one/by-command; opened by-command || fail "open -a, with the app open"; sleep 2; shot by-command
+osa -e 'quit app "KiteStudio"'; for i in $(seq 15); do lsof -tiTCP:4370 -sTCP:LISTEN >/dev/null || break; sleep 1; done
+open -a KiteStudio /tmp/one/by-command-2; opened by-command-2 || fail "open -a, with the app closed"; ok "a project opens by command"
+mkdir -p ~/.claude ~/.codex; curl -sf -X POST -H 'Content-Type: application/json' -d '{"on":true}' "$url/api/agents" >/dev/null || fail "the instruction"
+grep -q "open -a KiteStudio" ~/.claude/skills/open-hyperframes-in-kitestudio/SKILL.md ~/.agents/skills/open-hyperframes-in-kitestudio/SKILL.md || fail "the instruction is not there"; ok "the instruction for Claude Code and Codex"
 codesign --verify --deep --strict "$app" || fail "the app changed itself while it ran"; ok "nothing in the app changed"
 osa -e 'quit app "KiteStudio"'
 for i in $(seq 15); do lsof -tiTCP:4370 -sTCP:LISTEN >/dev/null || break; sleep 1; done

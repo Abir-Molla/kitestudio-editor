@@ -25,7 +25,7 @@ iconutil -c icns "$t/i.iconset" -o "$a/Resources/icon.icns"
 folder=""
 if [ -n "$all" ]; then
   mkdir -p "$a/Resources/app"
-  (cd "$root" && cp -R ./*.py stills.cjs package.json LICENSE NOTICE.md web examples node_modules "$a/Resources/app/")
+  (cd "$root" && cp -R ./*.py stills.cjs package.json LICENSE NOTICE.md web examples skills node_modules "$a/Resources/app/")
   for c in $chips; do cp -R "$PYTHONS/python-$c" "$a/Resources/"; done
   find "$a/Resources" -name __pycache__ -prune -exec rm -rf {} +
 else
@@ -41,6 +41,7 @@ cat > "$a/Info.plist" <<P
 $folder
 <key>CFBundleIconFile</key><string>icon</string><key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>$version</string><key>CFBundleVersion</key><string>$(date +%Y%m%d%H%M)</string>
+<key>CFBundleDocumentTypes</key><array><dict><key>CFBundleTypeName</key><string>HyperFrames project</string><key>CFBundleTypeRole</key><string>Editor</string><key>LSHandlerRank</key><string>None</string><key>LSItemContentTypes</key><array><string>public.folder</string></array></dict></array>
 <key>LSMinimumSystemVersion</key><string>14.0</string><key>LSApplicationCategoryType</key><string>public.app-category.video</string>
 <key>NSDocumentsFolderUsageDescription</key><string>To open and save the video projects you keep there.</string>
 <key>NSDesktopFolderUsageDescription</key><string>To open and save the video projects you keep there.</string>

@@ -5,6 +5,7 @@ KiteStudio changes a video that already exists as a [HyperFrames](https://github
 Not installed yet? Start with [Install](INSTALL.md).
 
 - [Open a project](#open-a-project)
+- [Open it from Claude or ChatGPT](#open-it-from-claude-or-chatgpt)
 - [The screen](#the-screen)
 - [Change words](#change-words)
 - [Move or recolour something in the picture](#move-or-recolour-something-in-the-picture)
@@ -32,6 +33,36 @@ Every project in that folder is listed. A new project shows up by itself. With *
 Click a project to open it. The first time this can take half a minute, because the small pictures and the sound for the timeline are made.
 
 > Open only projects you trust. A HyperFrames project is a web page with scripts in it, so treat one from a stranger like a program from a stranger.
+
+You can also drop a project folder on the KiteStudio icon in the Dock.
+
+## Open it from Claude or ChatGPT
+
+Do you make your videos with Claude Code or ChatGPT? Then you can say **“Open this video in KiteStudio”** there, and it opens in the editor.
+
+They need a short instruction for that. You add it once:
+
+1. In the list of projects, click **Claude and ChatGPT**.
+2. Click **Add the instruction**.
+3. Start a new chat and try it.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/agents-dark.webp"><img src="images/agents-light.webp" alt="The window where the instruction is added"></picture>
+
+| You say | What happens |
+| --- | --- |
+| “Open this video in KiteStudio” | The project you are working on opens here |
+| “Show me the video, I want to change it myself” | The same, in place of HyperFrames Studio |
+| “I left notes, please fix them” | It reads your notes and changes the project. KiteStudio then asks you to load the new version, and your own edits stay |
+
+- The instruction is one text file for each of them: `~/.claude/skills/open-hyperframes-in-kitestudio/SKILL.md` and `~/.agents/skills/open-hyperframes-in-kitestudio/SKILL.md`. **Remove** in the same window takes it away again. There is still no AI in KiteStudio, and it sends nothing to them.
+- In ChatGPT this works with Codex, which can use your computer. A normal chat cannot open an app. Codex may ask you first if it may run the command.
+- If you add Claude Code or Codex later, open this window again.
+
+Under the hood it is one line, which you can use yourself too:
+
+```sh
+open -a KiteStudio "/path/to/your/project"
+```
 
 ## The screen
 

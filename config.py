@@ -107,6 +107,41 @@ def needs():
     return out
 
 
+# Codex shows its model only the names of the instructions, not what they are for. So the name says it
+SKILL = HERE / "skills/open-hyperframes-in-kitestudio/SKILL.md"
+
+
+def agents():
+    """Claude Code and Codex (also the one in the ChatGPT app) read instructions from a folder in the home folder. With this
+    app's own one they open a project here when they are asked to. on: it is there, old: another version of it"""
+    out = []
+    for name, home, to in (("Claude Code", ".claude", ".claude"), ("ChatGPT and Codex", ".codex", ".agents")):
+        f = Path.home() / to / "skills" / SKILL.parent.name / SKILL.name
+        out.append(
+            {
+                "name": name, "here": (Path.home() / home).is_dir(), "on": f.is_file(),
+                "old": f.is_file() and f.read_bytes() != SKILL.read_bytes(), "file": f
+            }
+        )
+    return out
+
+
+def teach(on):
+    """put the instruction there, or take it away again. Only this one file is ever touched"""
+    try:
+        for a in agents():
+            f = a["file"]
+            if on and a["here"]:
+                f.parent.mkdir(parents=True, exist_ok=True)
+                f.write_bytes(SKILL.read_bytes())
+            elif not on and a["on"]:
+                f.unlink()
+                if not any(f.parent.iterdir()):
+                    f.parent.rmdir()
+    except OSError as e:
+        raise No(f"The instruction could not be changed: {e.strerror}")
+
+
 def example():
     """a copy of the example projects in a place of their own, so they can be changed and rendered. Gives back that folder"""
     if os.environ.get("KITESTUDIO_FOLDERS") is not None:

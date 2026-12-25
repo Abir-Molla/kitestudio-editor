@@ -42,6 +42,29 @@ def anchor(kind, t):
     } if kind in FOOT else {"line": 0, "offset": round(t, 3), "text": ""}
 
 
+class Foreign(ValueError):
+    """edits.json was written by another app that uses the same file name"""
+
+
+def ours(d):
+    """only what this app writes itself. Anything else would be lost with the next save, so then nothing is saved"""
+    at = lambda q: isinstance(q, dict) and set(q) <= {"part", "footage", "rec", "line", "offset", "text"} and (
+        q.get("part", "all") == "all" and not q.get("rec") and not q.get("line") and not q.get("text")
+    )
+    return not d.get("remove") and all(
+        (
+            e.get("type") in TYPES and set(e) <= {"id", "type", "start", "end", "len", *PROPS[e["type"]]}
+            and at(e.get("start")) and at(e.get("end", {}))
+        )
+        for e in d.get("add", [])
+    ) and all(
+        (
+            (t := str(e.get("id")).split("/")[0]) in SCENE and set(e) <= {"id", "was", "nth", *PROPS[t]}
+        )
+        for e in d.get("change", [])
+    )
+
+
 def read(P):
     f = Path(P) / "edits.json"
     if not f.exists():
@@ -49,6 +72,8 @@ def read(P):
     d = json.loads(f.read_text())
     if d.get("version") != 1 or not all((isinstance(d.get(k, []), list) for k in ("add", "change", "remove"))):
         raise ValueError("edits.json is not a version 1 edits file")
+    if not ours(d):
+        raise Foreign("edits.json was made by another app")
     return d
 
 

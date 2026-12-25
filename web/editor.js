@@ -233,6 +233,7 @@ function takeEdits(d) {
   E.stale = d.stale;
   E.rev = d.rev;
   E.broken = d.broken;
+  E.foreign = d.foreign;
   E.prob = {};
   E.conflict = E.rebuilt = false; // rebuilt: the project itself was changed, not only its edits
   E.odd = 0;
@@ -1129,7 +1130,7 @@ const waits = () => many(E.stale.length, "edit waits", "edits wait") + " for you
   mine1 = () => `You made ${E.stale.length === 1 ? "it. It is" : "them. They are"} not in the video now.`,
   staleBox = (all) =>
     E.broken
-      ? `<div class="note bad">${ic("warn")}<div class="body"><b>The edits file is damaged</b><p style="margin-top:4px">Your edits cannot be read, so changing is off. Nothing was overwritten. The file is edits.json in the folder of this project.</p></div></div>`
+      ? `<div class="note bad">${ic("warn")}<div class="body"><b>${E.foreign ? "This project has edits from another app" : "The edits file is damaged"}</b><p style="margin-top:4px">${E.foreign ? `${APP} cannot read them and would lose them, so changing is off here and you see the project without them. Go on in the app you made them with.` : "Your edits cannot be read, so changing is off. Nothing was overwritten."} The file is edits.json in the folder of this project.</p></div></div>`
       : !E.stale.length
         ? ""
         : all
