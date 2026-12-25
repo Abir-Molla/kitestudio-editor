@@ -92,7 +92,7 @@ Also:
 
 KiteStudio only reads your project. Your edits go into `edits.json`, notes into `review.json`, versions into `edits-history/`, and the finished video into `out/<project>-edited.mp4`, all in the project's folder. Delete those and the project is as it was before.
 
-Nothing is sent anywhere. The app answers only on your own computer.
+KiteStudio sends nothing anywhere and answers only on your own computer. The internet is used to download HyperFrames for a render, and for what a project itself loads from the web.
 
 > **Open only projects you trust.** A HyperFrames project is a web page with scripts, and those scripts run to play the preview. Treat a project from a stranger like a program from a stranger.
 
