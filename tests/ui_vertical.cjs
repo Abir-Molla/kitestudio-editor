@@ -344,7 +344,9 @@ const ok = (name, c, more = "") => {
     await wait(300);
     {
       const f = `${P}/out/${N}-edited.mp4`,
-        s = +require("child_process").execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f]).toString();
+        s = +require("child_process")
+          .execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f])
+          .toString();
       ok("the finished file is shorter by the cut", s < 7.6 && s > 6.8, s);
       ok(
         "with its captions as a file, the new words in it",
@@ -356,6 +358,55 @@ const ok = (name, c, more = "") => {
       ok("it is shown whole, standing up", near(r.width / r.height, 9 / 16, 0.02) && r.height > 400, r);
     }
     await pic("render");
+    /* the finished video: the app's own full screen, slower and faster, and keys. A browser that has no full screen still fills the window */
+    {
+      const look = () =>
+          ev(() => {
+            const r = $("#fin").getBoundingClientRect();
+            return [r.x, r.y, r.width, r.height, innerWidth, innerHeight].map(Math.round);
+          }),
+        fills = (r) => r[0] === 0 && r[1] === 0 && r[2] === r[4] && r[3] > r[5] - 60;
+      await ev(() => {
+        document.documentElement.requestFullscreen = () => new Promise(() => {});
+      });
+      const r0 = await look();
+      await p.locator("#finb").click();
+      await wait(200);
+      ok("full screen fills the window", fills(await look()), await look());
+      await pic("finished-full");
+      ok("the way back is there", await p.getByRole("button", { name: "Leave full screen" }).isVisible());
+      await p.locator("#pspeed").selectOption("2");
+      ok("the finished video at 2x", await ev(() => $("#fin").playbackRate === 2));
+      await ev(() => {
+        $("#fin").muted = true;
+        $("#fin").currentTime = 0;
+        document.activeElement.blur();
+      });
+      await p.keyboard.press("Space");
+      await wait(1200);
+      {
+        const t = await ev(() => [$("#fin").currentTime, $("#fin").paused]);
+        ok("Space plays it, twice as fast", !t[1] && t[0] > 1.4 && t[0] < 3.4, t);
+      }
+      await p.keyboard.press("Space");
+      ok("Space stops it", await ev(() => $("#fin").paused));
+      await p.keyboard.press("Shift+Comma");
+      ok("< is one step slower", await ev(() => $("#fin").playbackRate === 1.75 && $("#pspeed").value === "1.75"));
+      await ev(() => {
+        $("#fin").playbackRate = 1;
+      });
+      await wait(100);
+      ok("the browser's own speed menu and the box say the same", await ev(() => $("#pspeed").value === "1" && E.speed === 1));
+      await p.keyboard.press("Escape");
+      await wait(150);
+      ok("Esc goes back", JSON.stringify(await look()) === JSON.stringify(r0), [await look(), r0]);
+      await p.keyboard.press("f");
+      await wait(150);
+      ok("F too", fills(await look()));
+      await p.keyboard.press("f");
+      await wait(150);
+      ok("and back", !(await ev(() => $("#finbox").classList.contains("big"))));
+    }
     await open("review");
     await pic("review-2");
     await p.locator("[data-e=good]").first().click();

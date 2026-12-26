@@ -78,6 +78,8 @@ open -a KiteStudio "/path/to/your/project"
 
 To watch slower or faster, choose a speed under the picture (`0.25x` to `2x`), or press `<` and `>`. The voice keeps its normal pitch. This is only for watching: the rendered video stays at its own speed.
 
+The **Render** page has the same speed box for the finished video, and **Full screen** beside it (or press `F`; `Esc` goes back). `Space` plays and stops, the left and right arrows jump 5 seconds.
+
 The three tabs at the top are **Review** (only watch and leave notes), **Edit** and **Render**. The upright line in the timeline (the playhead) shows where you are. Drag it, or click a line on the left.
 
 ## Change words

@@ -313,12 +313,14 @@ document.addEventListener("fullscreenchange", () => {
   if (!document.fullscreenElement && $("#ed")?.classList.contains("big")) big(false);
 });
 /* ---- how fast the video is played here. Only for watching: nothing of it is saved or rendered. */
-const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2],
+const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2],
   speedBox = () =>
     `<select class="fld pvz" id="pspeed" aria-label="Playback speed" title="Playback speed, only for watching (< >)"${(E.speed || 1) === 1 ? "" : " data-on"}>${SPEEDS.map((v) => `<option value="${v}"${v === (E.speed || 1) ? " selected" : ""}>${v}x</option>`).join("")}</select>`;
 function setSpeed(v) {
   E.speed = v;
   if (PL) PL.speed = v;
+  const f = $("#fin");
+  if (f && f.playbackRate !== v) f.playbackRate = v;
   const o = $("#pspeed");
   if (!o) return;
   o.value = v;

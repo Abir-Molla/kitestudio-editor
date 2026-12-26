@@ -413,13 +413,14 @@ function renDraw(d) {
   g.innerHTML = page(
     `<div class="head"><div class="grow"><h1>Render</h1></div></div><div id="rtop"></div><h2 style="margin:28px 0 10px">Finished file</h2>` +
       (f
-        ? `<div class="two"><div class="panel"><div class="pb"><video class="vid" id="fin" data-k="${esc(vk)}" controls preload="metadata" src="/finished/${d.name}?${f.at}"></video></div></div><div class="panel"><div class="pb" style="display:grid;gap:12px"><div><h2>${d.final ? "Final" : ago(f.at)}</h2><p class="mut num" style="margin-top:4px">${fmt(f.secs, 0)} long, ${f.mb} MB</p></div>${run ? "" : d.final ? `<div class="note ok">${ic("check")}<div class="body">You said this video is good.</div></div><button class="btn" data-a="unfinal">Undo final</button>` : `<button class="btn ${ready && !unrendered() ? "pri" : ""}" data-a="final">This is final</button><a class="btn" href="#/p/${d.name}/review">Change something</a>`}<div><p class="lab">Where it is</p><p class="sm mut" style="overflow-wrap:anywhere">${esc(f.path)}</p></div></div></div></div>`
+        ? `<div class="two"><div class="panel"><div class="pb"><div id="finbox"><video class="vid" id="fin" data-k="${esc(vk)}" controls controlslist="nofullscreen" preload="metadata" src="/finished/${d.name}?${f.at}"></video>${watchBar()}</div></div></div><div class="panel"><div class="pb" style="display:grid;gap:12px"><div><h2>${d.final ? "Final" : ago(f.at)}</h2><p class="mut num" style="margin-top:4px">${fmt(f.secs, 0)} long, ${f.mb} MB</p></div>${run ? "" : d.final ? `<div class="note ok">${ic("check")}<div class="body">You said this video is good.</div></div><button class="btn" data-a="unfinal">Undo final</button>` : `<button class="btn ${ready && !unrendered() ? "pri" : ""}" data-a="final">This is final</button><a class="btn" href="#/p/${d.name}/review">Change something</a>`}<div><p class="lab">Where it is</p><p class="sm mut" style="overflow-wrap:anywhere">${esc(f.path)}</p></div></div></div></div>`
         : `<div class="panel"><div class="empty">${ic("film")}<h2>No finished video yet</h2><p>It shows here after the first render.</p></div></div>`),
   );
   const v = $("#fin"),
     P0 = 4;
   if (v) {
     v.onloadedmetadata = () => {
+      v.playbackRate = E.speed || 1;
       if (!v.currentTime && v.paused) v.currentTime = P0;
     };
     v.onplay = () => {
