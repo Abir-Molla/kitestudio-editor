@@ -1,13 +1,16 @@
-**KiteStudio is now also for Windows.** It is a beta: tell us what does not work, and we fix it.
+**Select several things at once and move them together.**
 
 ## New
 
-- **Windows 10 and 11.** The same editor, with an installer, Windows shortcuts (Ctrl) and rendering. [Install guide for Windows](https://github.com/Abir-Molla/kitestudio-editor/blob/main/docs/INSTALL-WINDOWS.md)
-- "Open this video in KiteStudio" from Claude Code or ChatGPT (Codex) works on Windows too. On a Mac, click **Update** once in the window **Claude and ChatGPT**, nothing changes there otherwise
+- **Drag a frame.** Press on an empty place in the picture and drag: everything inside the frame is selected. No empty place? Hold **Shift** and drag
+- **Shift-click** adds a thing to the selection, or takes it out again
+- **Drag any one of them** and all of them move together, the same way. **Delete** hides all of them. One undo brings them back
+
+[How it works](https://github.com/Abir-Molla/kitestudio-editor/blob/main/docs/GUIDE.md#several-things-at-once)
 
 ## Fixed
 
-- **A render goes on when you close the app**, on a Mac too. It stopped before, although the app said it goes on
+- Boxes that lie directly in a project's `index.html` could not be moved by hand. Now they can
 
 ## Install or update on Windows
 

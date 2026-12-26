@@ -50,7 +50,7 @@ Rendering also needs [Node.js](https://nodejs.org/en/download) 22 or newer and F
 
 **Change what is in the picture**
 
-Click any box, card or logo. Drag it, resize it, give it another colour, copy it or hide it. Its animation stays.
+Click any box, card or logo. Drag it, resize it, give it another colour, copy it or hide it. Its animation stays. Drag a frame over several things to move them all together.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/editor-dark.webp"><img src="docs/images/editor-light.webp" alt="A card is moved and made bigger"></picture>
 
