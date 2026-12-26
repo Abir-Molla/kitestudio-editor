@@ -1,11 +1,12 @@
-**Watch your video slower or faster.**
+**Watch the finished video in full screen, slower or faster.**
 
 ## New
 
-- **Playback speed.** Choose from 0.25x to 2x under the picture, or press **<** and **>**. The voice keeps its normal pitch
-- It is only for watching: your project and the rendered video stay the same
+- **Full screen on the Render page.** Press the button under the finished video, or **F**. **Esc** goes back. It also works where a browser has no full screen of its own
+- **Playback speed there too.** Choose from 0.25x to 2x, or press **<** and **>**
+- **Space** plays and stops, and the left and right arrows jump 5 seconds
 
-New since 0.3.1, which brought [selecting and moving several things at once](https://github.com/Abir-Molla/kitestudio-editor/blob/main/docs/GUIDE.md#several-things-at-once).
+New since 0.3.2, which brought [playback speed in the editor](https://github.com/Abir-Molla/kitestudio-editor/blob/main/docs/GUIDE.md).
 
 ## Install or update on Windows
 
