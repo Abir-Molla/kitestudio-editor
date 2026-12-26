@@ -76,6 +76,8 @@ open -a KiteStudio "/path/to/your/project"
 | Right | Details of what you clicked, and notes |
 | Below | The timeline. Each kind of thing has a row of its own |
 
+To watch slower or faster, choose a speed under the picture (`0.25x` to `2x`), or press `<` and `>`. The voice keeps its normal pitch. This is only for watching: the rendered video stays at its own speed.
+
 The three tabs at the top are **Review** (only watch and leave notes), **Edit** and **Render**. The upright line in the timeline (the playhead) shows where you are. Drag it, or click a line on the left.
 
 ## Change words
@@ -167,6 +169,7 @@ Press **?** in the editor to see all of them.
 | Key | What it does |
 | --- | --- |
 | Space | Play or pause |
+| < > | Watch slower or faster |
 | ← → | One frame back or forward, with Shift one second |
 | ↑ ↓ | Previous or next edit |
 | Z B A R V T | Zoom, box, arrow, blur, cover, text |

@@ -16,7 +16,7 @@ window.HCScenes = function (M) {
     })),
     by = new Map(S.map((s) => [s.id, s]));
   const r3 = (v) => Math.round(v * 1000) / 1000;
-  const api = { noCap: false, playing: false };
+  const api = { noCap: false, playing: false, speed: 1 };
   function open(s) {
     const w = (s.w = s.f.contentWindow),
       d = w.document,
@@ -89,12 +89,13 @@ window.HCScenes = function (M) {
         if (on) jump(e, (Math.floor(t * 30 + 0.03) + 0.5) / 30);
         else if (l < a && l > a - 2) jump(e, m);
       } else {
+        if (e.playbackRate !== api.speed) e.playbackRate = api.speed;
         if (e.paused) {
           e.aim_ = t;
           const p = e.play();
           if (p) p.catch(() => {});
         }
-        if (!e.seeking && Math.abs(e.currentTime - t) > 0.12) e.currentTime = t;
+        if (!e.seeking && Math.abs(e.currentTime - t) > 0.12 * Math.max(1, api.speed)) e.currentTime = t;
       }
     }
   }

@@ -11,6 +11,7 @@
     OWN = ["box", "arrow", "blur", "cover", "text"];
   let g = 0,
     playing = false,
+    speed = 1,
     raf = 0,
     beat = 0,
     hold = 0,
@@ -70,6 +71,7 @@
   }
   const paint = (clean = true) => {
     SC.playing = playing;
+    SC.speed = speed;
     SC.paint(g, clean);
     Z.at(g);
     if (tl) {
@@ -95,7 +97,7 @@
       if (now - hold < 60 || (!there() && now - hold < 1500)) return;
       hold = 0;
     } // after a cut the clock waits for the picture
-    let t = g + Math.min(0.25, (now - beat) / 1000);
+    let t = g + Math.min(0.25, (now - beat) / 1000) * speed;
     beat = now;
     const k = W.skip(t);
     if (k > t && k < M.total - 0.03) {
@@ -215,6 +217,15 @@
     },
     get playing() {
       return playing;
+    },
+    /* only for watching: the clock, the videos and the sound go this much faster, the video itself stays the same */
+    get speed() {
+      return speed;
+    },
+    set speed(v) {
+      SND.speed = speed = v;
+      SND.near(g);
+      if (playing) paint(false);
     },
     get busy() {
       return films().some((v) => v.seeking);

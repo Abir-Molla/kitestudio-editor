@@ -31,7 +31,9 @@ copy(P, `${T}/root/module`);
   const f = `${T}/root/module/index.html`;
   fs.writeFileSync(f, fs.readFileSync(f, "utf8").replace("<script>\n", '<script type="module">\n'));
 }
-if (REAL) for (const d of fs.readdirSync(REAL)) fs.cpSync(`${REAL}/${d}`, `${T}/other/${d}`, { recursive: true, verbatimSymlinks: true, mode: fs.constants.COPYFILE_FICLONE });
+if (REAL)
+  for (const d of fs.readdirSync(REAL))
+    fs.cpSync(`${REAL}/${d}`, `${T}/other/${d}`, { recursive: true, verbatimSymlinks: true, mode: fs.constants.COPYFILE_FICLONE });
 /* a stand-in for the renderer; the real one is checked by match.py */
 npx(
   T + "/bin",
@@ -57,10 +59,7 @@ const files = (d) =>
       .map(String)
       .filter((f) => fs.statSync(`${d}/${f}`).isFile() && !/^(out|edits)/.test(f))
       .sort()
-      .map((f) => [
-        f,
-        sha(`${d}/${f}`),
-      ]),
+      .map((f) => [f, sha(`${d}/${f}`)]),
   );
 (async () => {
   const srv = serve(PORT, { bin: T + "/bin", folders: [T + "/root", T + "/other"], KITESTUDIO_HOME: T }, "inherit");
@@ -121,12 +120,14 @@ const files = (d) =>
       );
       ok(
         "the list says what is wrong with one",
-        (await ev(() =>
-          [...document.querySelectorAll("#plist .r")]
-            .map((e) => e.querySelector(".tag")?.textContent || "")
-            .sort()
-            .join(),
-        )).replace(/^,+/, ",") === ",Cannot open,Files missing",
+        (
+          await ev(() =>
+            [...document.querySelectorAll("#plist .r")]
+              .map((e) => e.querySelector(".tag")?.textContent || "")
+              .sort()
+              .join(),
+          )
+        ).replace(/^,+/, ",") === ",Cannot open,Files missing",
       );
       await pic("list");
       await p.locator("#find").fill("tall");
@@ -223,7 +224,11 @@ const files = (d) =>
       }
       ok("selected, with its panel", (await ev(() => E.sel)) === card && (await p.locator('#insp [data-e="copything"]').isVisible()));
       await pic("wide-moved");
-      ok("the keys of this computer are named", (await p.locator('[data-e="undo"]').first().getAttribute("title")) === (process.platform === "darwin" ? "Undo (⌘Z)" : "Undo (Ctrl Z)"));
+      ok(
+        "the keys of this computer are named",
+        (await p.locator('[data-e="undo"]').first().getAttribute("title")) ===
+          (process.platform === "darwin" ? "Undo (⌘Z)" : "Undo (Ctrl Z)"),
+      );
       await p.keyboard.press("ControlOrMeta+z");
       await z();
       ok("undone", JSON.stringify((await place(card)).map(Math.round)) === JSON.stringify(r0.map(Math.round)));
@@ -285,6 +290,75 @@ const files = (d) =>
         const t = await ev(() => E.g);
         await ev(() => setPlay(false));
         ok("plays", t > 1.4 && t < 2.6, t);
+      }
+      /* slower and faster, only for watching */
+      {
+        const kept = JSON.stringify(files(P)),
+          run = async (v) => {
+            await p.locator("#pspeed").selectOption(String(v));
+            const r = await ev(async () => {
+              const w = $("#pf").contentWindow,
+                proto = w.AudioBufferSourceNode.prototype,
+                real = proto.start,
+                heard = [];
+              proto.start = function (at, from, len) {
+                heard.push([at - this.context.currentTime, from, len, PL.time, this.buffer.duration]);
+                return real.call(this, at, from, len);
+              };
+              seekG(1);
+              setPlay(true);
+              await new Promise((r) => setTimeout(r, 400));
+              const a = E.g,
+                t = performance.now();
+              await new Promise((r) => setTimeout(r, 1000));
+              const rate = ((E.g - a) * 1000) / (performance.now() - t);
+              setPlay(false);
+              proto.start = real;
+              return { rate, heard };
+            });
+            return r;
+          };
+        for (const v of [2, 0.5]) {
+          const r = await run(v);
+          ok(`plays at ${v}x`, near(r.rate, v, v * 0.12), r.rate);
+          ok(`sound at ${v}x`, r.heard.length > 0, r);
+          ok(`the speed ${v}x shows`, await ev((v) => $("#pspeed").value === String(v) && $("#pspeed").hasAttribute("data-on"), v));
+        }
+        await p.keyboard.press("Shift+Period");
+        ok("the key > is one step faster", (await ev(() => E.speed)) === 0.75 && (await ev(() => PL.speed)) === 0.75);
+        for (let i = 0; i < 9; i++) await p.keyboard.press("Shift+Comma");
+        ok("the key < stops at the slowest", (await ev(() => E.speed)) === 0.25);
+        /* a tone keeps its height and gets its new length, and a click stays at its moment */
+        const tone = await ev(async () => {
+          const w = $("#pf").contentWindow,
+            ac = new OfflineAudioContext(1, 1, 48000),
+            d = ac.createBuffer(2, 96000, 48000),
+            out = [];
+          for (const c of [0, 1])
+            d.getChannelData(c).forEach(
+              (_, i, a) => (a[i] = Math.sin((i / 48000) * 2 * Math.PI * 200) * (i > 48000 && i < 52800 ? 1 : 0.2)),
+            );
+          for (const v of [0.25, 0.5, 1.5, 2]) {
+            const o = await w.HCStretch(ac, d, v, () => true),
+              x = o.getChannelData(1);
+            let up = 0,
+              loud = 0,
+              most = 0;
+            for (let i = 1; i < x.length; i++) {
+              if (x[i - 1] < 0 && x[i] >= 0) up++;
+              most = Math.max(most, Math.abs(x[i]));
+              if (!loud && Math.abs(x[i]) > 0.5) loud = i / 48000;
+            }
+            out.push([v, o.duration * v, up / o.duration, loud * v, most]);
+          }
+          return out;
+        });
+        for (const [v, len, hz, loud, most] of tone)
+          ok(`a tone at ${v}x`, near(len, 2, 0.01) && near(hz, 200, 4) && near(loud, 1, 0.06) && most < 1.1, [v, len, hz, loud, most]);
+        await p.locator("#pspeed").selectOption("1");
+        ok("back to 1x", await ev(() => PL.speed === 1 && !$("#pspeed").hasAttribute("data-on")));
+        await wait(600);
+        ok("the speed changes nothing in the project", JSON.stringify(files(P)) === kept);
       }
       /* there again, other sizes, dark */
       await open(N);

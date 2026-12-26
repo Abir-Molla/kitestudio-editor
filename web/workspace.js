@@ -205,6 +205,10 @@ document.addEventListener("input", (e) => {
   }
 });
 document.addEventListener("change", (e) => {
+  if (e.target.id === "pspeed") {
+    setSpeed(+e.target.value);
+    e.target.blur();
+  }
   if (e.target.id === "pvz") {
     pvTo(+e.target.value);
     e.target.blur();
@@ -308,8 +312,22 @@ function big(on) {
 document.addEventListener("fullscreenchange", () => {
   if (!document.fullscreenElement && $("#ed")?.classList.contains("big")) big(false);
 });
+/* ---- how fast the video is played here. Only for watching: nothing of it is saved or rendered. */
+const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2],
+  speedBox = () =>
+    `<select class="fld pvz" id="pspeed" aria-label="Playback speed" title="Playback speed, only for watching (< >)"${(E.speed || 1) === 1 ? "" : " data-on"}>${SPEEDS.map((v) => `<option value="${v}"${v === (E.speed || 1) ? " selected" : ""}>${v}x</option>`).join("")}</select>`;
+function setSpeed(v) {
+  E.speed = v;
+  if (PL) PL.speed = v;
+  const o = $("#pspeed");
+  if (!o) return;
+  o.value = v;
+  o.toggleAttribute("data-on", v !== 1);
+}
+const stepSpeed = (d) => setSpeed(SPEEDS[clamp(SPEEDS.indexOf(E.speed || 1) + d, 0, SPEEDS.length - 1)]);
 const KEYS = [
   ["Play or pause", "Space"],
+  ["Watch slower or faster", "< >"],
   ["One frame back or forward", "← →"],
   ["One second back or forward", "Shift ← →"],
   ["Previous or next edit", "↑ ↓"],
@@ -491,6 +509,7 @@ document.addEventListener(
     if (e.altKey && (k === "arrowup" || k === "arrowdown") && !rev() && (several() || cur()?.type === "pos"))
       return use(() => push(0, k === "arrowup" ? -2 : 2));
     if (!m && (k === "arrowup" || k === "arrowdown") && e.target.type !== "range") return use(() => jump(k === "arrowup" ? -1 : 1));
+    if (!m && (k === "<" || k === ">")) return use(() => stepSpeed(k === ">" ? 1 : -1));
     if (rev()) return;
     if (m) {
       if (k === "b") return use(splitHere);

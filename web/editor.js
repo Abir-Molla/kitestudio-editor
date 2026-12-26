@@ -524,7 +524,7 @@ function editorHTML() {
     <div class="scrub" id="scrub" role="slider" tabindex="-1" aria-label="Whole video" aria-valuemin="0" aria-valuemax="${Math.round(M.total)}"></div>
     <div class="trans"><div class="row"><span class="time num" id="time"></span><span class="sm mut num" id="len"></span></div>
     <div class="row"><button class="btn ico quiet" data-e="jump" data-v="-1" aria-label="Previous" title="Previous (↑)">${ic("prev")}</button><button class="btn ico pri playb" data-e="play" id="pbtn" aria-label="Play" title="Play or pause (Space)">${ic("play")}</button><button class="btn ico quiet" data-e="jump" data-v="1" aria-label="Next" title="Next (↓)">${ic("next")}</button></div>
-    <div class="row end"><select class="fld pvz" id="pvz" aria-label="Picture size" title="Picture size">${[
+    <div class="row end">${speedBox()}<select class="fld pvz" id="pvz" aria-label="Picture size" title="Picture size">${[
       [0, "Fit"],
       [0.5, "50%"],
       [0.75, "75%"],
@@ -607,6 +607,7 @@ addEventListener("message", (e) => {
     return;
   }
   PL = f.contentWindow.Player;
+  PL.speed = E.speed || 1;
   PL.on(onTime, () => {
     setPlay(false);
   });
