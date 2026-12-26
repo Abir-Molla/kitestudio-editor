@@ -1,16 +1,11 @@
-**Select several things at once and move them together.**
+**Watch your video slower or faster.**
 
 ## New
 
-- **Drag a frame.** Press on an empty place in the picture and drag: everything inside the frame is selected. No empty place? Hold **Shift** and drag
-- **Shift-click** adds a thing to the selection, or takes it out again
-- **Drag any one of them** and all of them move together, the same way. **Delete** hides all of them. One undo brings them back
+- **Playback speed.** Choose from 0.25x to 2x under the picture, or press **<** and **>**. The voice keeps its normal pitch
+- It is only for watching: your project and the rendered video stay the same
 
-[How it works](https://github.com/Abir-Molla/kitestudio-editor/blob/main/docs/GUIDE.md#several-things-at-once)
-
-## Fixed
-
-- Boxes that lie directly in a project's `index.html` could not be moved by hand. Now they can
+New since 0.3.1, which brought [selecting and moving several things at once](https://github.com/Abir-Molla/kitestudio-editor/blob/main/docs/GUIDE.md#several-things-at-once).
 
 ## Install or update on Windows
 
