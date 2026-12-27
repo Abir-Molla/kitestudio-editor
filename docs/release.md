@@ -1,27 +1,10 @@
-**Twelve bugs fixed, all of them found by people who use KiteStudio.**
+**New: a font size for words.**
 
-## Rendering
+- **Words in the video:** click them and drag **Font size** on the right, from 30% to 300%. They keep their place and their movement. **Back to the original size** takes it back
+- **A text you added yourself** has the same slider, from 50% to 300%
+- **The app tells you** when words run out of their card or lie on other words
 
-- **Stop works until the end.** Near the end of a render it could be ignored, and the new file still took the place of the old one
-- **A new video is not "final" yet.** After a new render the mark of the old video stayed on
-- **A project that was changed is loaded again first.** A render could run to the end and then fail, because it still used the old length
-- **Closing the app always asks when a video is rendering.** With a slow or unreadable project in the list it could close without a word and end the render
-- **An added sound that starts inside a cut is silent**, as in the preview
-- **The volume goes to the right sound** when a scene is used twice. Both uses have one volume, and the app says so
-- **A box with a new size or colour no longer breaks a scene** whose script has no semicolon at its end
-
-## Opening projects
-
-- **One project that cannot be read no longer hides all the others**
-- **Damaged notes no longer stop a project from opening**, and nothing is written over them
-- **Scenes and sounds inside an HTML comment are left out**, as they should be
-- **Pictures, sounds and videos from a linked assets folder show in the preview**
-
-## Editing
-
-- **"Cut whole sentences instead" works** when a cut only touches a sentence
-
-Thank you @Rownok-Shihab for twelve clear bug reports and four fixes, and @Rohit-girish-Belagali for the fix for damaged notes.
+If you open the same project on two computers, update KiteStudio on both: an older version cannot read a font size.
 
 ## Install or update on Windows
 
