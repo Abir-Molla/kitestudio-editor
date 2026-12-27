@@ -9,7 +9,7 @@ from config import CACHE, HERE, No
 STEP, WPS = (2.0, 40)
 NAME = re.compile(r"^[A-Za-z0-9][\w.-]{0,90}$")
 # raise when the files below change shape
-VERSION = 1
+VERSION = 2
 # what a motion may ask for
 KINDS = {
     ".css", ".js", ".mjs", ".json", ".woff2", ".woff", ".ttf", ".otf", ".png", ".jpg", ".jpeg", ".webp", ".gif",
@@ -243,6 +243,12 @@ def up(h):
     return re.sub(r"""(["'(])(?:\.\./)+(assets|fonts|images|media|compositions)/""", r"\1\2/", h)
 
 
+def not_in(css, i):
+    """the style of index.html without its rules for #i inside a scene. HyperFrames takes the id away from the root of a scene, so a
+    background there would else hide the scene below while two of them change over"""
+    return re.sub(rf"#{re.escape(i)}(?![\w-])(?=[^{{}}]*\{{)", lambda m: m[0] + ":not([data-hc-root] *)", css) if i else css
+
+
 def with_(tag, css):
     return mt.styled(tag, css)
 PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="icon" href="data:,"><title>Scene</title>%s
@@ -280,7 +286,7 @@ def read(P):
     load = lambda l: "".join(
         ('<script src="' + ("/web/gsap.min.js" if GSAP.search(s) else H.escape(s)) + '"></script>' for s in l)
     )
-    see = lambda h, js, l, bg: up(
+    see = lambda h, js, l, bg, css=css: up(
         PAGE % (
             css, W, Hh, bg, W, Hh, h, load(l),
             "\n".join(js) if len(js) < 2 else "\n".join(("{" + x + "\n}" for x in js))
@@ -328,7 +334,7 @@ def read(P):
         tcss = "".join(re.findall(r"<style\b.*?</style>|<link\b[^>]*stylesheet[^>]*>", th, re.S | re.I))
         pages[k] = see(
             f"{frame}{tcss}{AUDIO.sub('', rest)}".replace(frame, frame + own_tag, 1) + f"</{name}></{rt}>", js,
-            [*src, *[s for s in l if s not in src]], "background:none!important"
+            [*src, *[s for s in l if s not in src]], "background:none!important", not_in(css, attrs(r[0]).get("id") if r else "")
         )
         S.append(
             {

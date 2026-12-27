@@ -282,6 +282,23 @@ class Project(unittest.TestCase):
         st = server.state(self.P)
         self.assertEqual([x["check"] for x in st["stale"]], ["This box was changed in the project"])
 
+    def test_a_scene_keeps_its_own_root(self):
+        """a rule of index.html for #root is for that root only, also when the root of a scene has the same id"""
+        P = T / "root/sameid"
+        (P / "compositions").mkdir(parents=True)
+        (P / "index.html").write_text(
+            '<!doctype html><html><head><style>#root,.x{background:#b6d6a1}</style></head><body><div id="root" data-composition-id="main" data-width="640" data-height="360" data-duration="4">'
+            '<div id="one" data-composition-id="one" data-composition-src="compositions/one.html" data-start="0" data-duration="4"></div></div></body></html>'
+        )
+        (P / "compositions/one.html").write_text(
+            '<template><style>#root{color:red}</style><div id="root" data-composition-id="one" data-width="640" data-height="360"><p>Hi</p></div></template>'
+        )
+        pages = project.read(P)["pages"]
+        self.assertIn("#root:not([data-hc-root] *),.x{background:#b6d6a1}", pages["one"])
+        self.assertIn("<style>#root{color:red}</style>", pages["one"])
+        self.assertIn("<style>#root,.x{background:#b6d6a1}</style>", pages["main~"])
+        shutil.rmtree(P)
+
     def test_what_it_cannot_open(self):
         for old, new, why in (
             ('data-width="1280"', "", "size"), ("compositions/side.html", "compositions/gone.html", "missing"),
