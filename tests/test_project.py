@@ -172,6 +172,26 @@ class Project(unittest.TestCase):
             ["node", "-e", "const window={},document={querySelectorAll:()=>[]};" + js], capture_output=True, check=True
         )
 
+    def test_the_volume_of_a_sound_after_a_repeated_scene(self):
+        """a.html twice, then b.html, all with the same sound: only the one that was turned off is off"""
+        P = R / "twice"
+        (P / "compositions").mkdir(parents=True)
+        host = lambda i, f, a: f'<div data-composition-id="{i}" data-composition-src="compositions/{f}.html" data-start="{a}" data-duration="2"></div>'
+        (P / "index.html").write_text(
+            '<html><head></head><body><div data-composition-id="main" data-width="1280" data-height="720" data-duration="6">'
+            + host("a1", "a", 0) + host("a2", "a", 2) + host("b", "b", 4) + "</div></body></html>"
+        )
+        for f in "ab":
+            (P / f"compositions/{f}.html").write_text(
+                f'<template><div data-composition-id="{f}"><audio src="assets/pop.wav" data-start="0" data-duration="1" data-volume="1"></audio></div></template>'
+            )
+        x = project.model(P, project.read(P))["xsound"]
+        self.assertEqual([q[1] for q in x], [0, 2, 4])
+        off = {"id": x[2][4], "was": x[2][5], "nth": [2, 3], "vol": 0}
+        project.bake(P, {**edits.none(P), "change": [off]}, T / "out")
+        vol = lambda f: re.findall(r'data-volume="([^"]*)"', (T / f"out/compositions/{f}.html").read_text())
+        self.assertEqual((vol("a"), vol("b")), (["1"], ["0"]))
+
     def test_a_voice(self):
         """the voice in phrases, each with its caption; one moved with its caption, one turned off; the captions of the finished file"""
         P = R / "a-voice"

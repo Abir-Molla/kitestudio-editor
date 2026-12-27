@@ -758,9 +758,14 @@ def bake(P, data, out):
             new = f"{num(a.get('data-volume'), 1.0) * v:.4g}"
             t = m[0]
             return re.sub(r"""(\bdata-volume\s*=\s*)(["']).*?\2""", lambda q: f'{q[1]}"{new}"', t, count=1) if "data-volume" in a else re.sub(r"^<audio", f'<audio data-volume="{new}"', t, flags=re.I)
-        for f in dict.fromkeys(["index.html", *[s["file"] for s in M["scenes"][1:]]]):
+        done = set()
+        # a file that is used twice is counted twice, as model() does, but written once
+        for f in ["index.html", *[s["file"] for s in M["scenes"][1:]]]:
             g = out / f
-            g.write_text(AUDIO.sub(one, g.read_text()))
+            new = AUDIO.sub(one, g.read_text())
+            if f not in done:
+                g.write_text(new)
+            done.add(f)
     added(E, M, P, out)
     return E
 
