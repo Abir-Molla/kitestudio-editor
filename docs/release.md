@@ -1,12 +1,13 @@
-**Watch the finished video in full screen, slower or faster.**
+**Two fixes for what you see while you edit and in the finished video.**
 
-## New
+## Fixed
 
-- **Full screen on the Render page.** Press the button under the finished video, or **F**. **Esc** goes back. It also works where a browser has no full screen of its own
-- **Playback speed there too.** Choose from 0.25x to 2x, or press **<** and **>**
-- **Space** plays and stops, and the left and right arrows jump 5 seconds
+- **Words you change by hand stay changed in the finished video.** In projects where the words come from a HyperFrames variable, the render could put the old words back
+- **Scenes change over the way they should.** In some projects a scene hid the one below it in the preview while the two changed over
 
-New since 0.3.2, which brought [playback speed in the editor](https://github.com/Abir-Molla/kitestudio-editor/blob/main/docs/GUIDE.md).
+If you changed words in a project like that, render it once more with this version. Your edits are still there.
+
+New since 0.3.3, which brought full screen and playback speed to the Render page.
 
 ## Install or update on Windows
 
