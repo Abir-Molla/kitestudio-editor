@@ -454,7 +454,7 @@ window.HCScenes = function (M) {
         }
     }
     return [
-      ...M.xsound.map(([src, a, d, v, id, , from], k) => ({ id: "xs" + k, file: src, s: from, a, b: a + d, vol: v * (vol[id] ?? 1) })),
+      ...M.xsound.map(([src, a, d, v, id, , from, first], k) => ({ id: "xs" + k, file: src, s: from, a, b: a + d, vol: v * (vol[first || id] ?? 1) })),
       ...M.xlines.map((l) => {
         const m = say[l.id] || 0;
         return { id: l.id, voice: 1, file: l.file, s: l.s, a: l.p[0] + m, b: l.p[1] + m, vol: l.vol * (vol[l.v] ?? 1) };

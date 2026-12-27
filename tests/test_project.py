@@ -187,6 +187,8 @@ class Project(unittest.TestCase):
             )
         x = project.model(P, project.read(P))["xsound"]
         self.assertEqual([q[1] for q in x], [0, 2, 4])
+        # the second use says whose volume it has
+        self.assertEqual([q[7:] for q in x], [[], [x[0][4]], []])
         off = {"id": x[2][4], "was": x[2][5], "nth": [2, 3], "vol": 0}
         project.bake(P, {**edits.none(P), "change": [off]}, T / "out")
         vol = lambda f: re.findall(r'data-volume="([^"]*)"', (T / f"out/compositions/{f}.html").read_text())
@@ -444,20 +446,123 @@ class Project(unittest.TestCase):
         self.assertTrue(st["broken"])
         self.assertFalse(st["foreign"])
 
-    def test_damaged_notes(self):
+    def asker(self):
+        """a running server -> what asks it something: (code, answer)"""
         srv = server.Srv(("127.0.0.1", 0), server.H)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         self.addCleanup(srv.server_close)
         self.addCleanup(srv.shutdown)
 
-        def ask(path="", data=None):
+        def ask(path="", data=None, at="/api/p/my-motion"):
             c = http.client.HTTPConnection("127.0.0.1", srv.server_port, timeout=20)
             self.addCleanup(c.close)
             h = {"Content-Type": "application/json"}
-            c.request("POST" if data else "GET", "/api/p/my-motion" + path, data and json.dumps(data), h)
+            c.request("GET" if data is None else "POST", at + path, None if data is None else json.dumps(data), h)
             r = c.getresponse()
-            return r.status, json.loads(r.read())
+            b = r.read()
+            return r.status, json.loads(b) if r.getheader("Content-Type", "").startswith("application/json") else b
+        return ask
 
+    def rendered(self, secs, stop=False):
+        """a render of the server, with a stand-in for the HyperFrames program that makes a file of so many seconds"""
+        j = server.Job(self.P, "render")
+        project.made(self.P).parent.mkdir(exist_ok=True)
+
+        def level(P, f):
+            if stop:
+                j.stop()
+
+        with mock.patch.object(
+            j, "program", lambda cmd, log, cwd: Path(cmd[cmd.index("-o") + 1]).write_text(str(secs))
+        ), mock.patch.object(server, "length", lambda f: float(f.read_text())), mock.patch.object(project, "level", level):
+            j.go()
+        return j
+
+    def test_a_new_video_is_not_final_yet(self):
+        ask = self.asker()
+        ask("/notes", {"notes": [{"id": "n", "g": 1, "text": "Bigger", "st": "new"}]})
+        ask("/final", {"final": True})
+        # one that was stopped changes nothing
+        self.assertEqual(self.rendered(6, stop=True).st, "stopped")
+        self.assertTrue(ask()[1]["final"])
+        self.assertEqual(self.rendered(6).st, "done")
+        d = ask()[1]
+        self.assertEqual((d["final"], d["notes"][0]["text"]), (False, "Bigger"))
+        # and notes that cannot be read do not make a finished render fail
+        (self.P / "review.json").write_text("{")
+        self.assertEqual(self.rendered(6).st, "done")
+        self.assertEqual((self.P / "review.json").read_text(), "{")
+
+    def test_stop_after_the_last_program(self):
+        F = project.made(self.P)
+        self.rendered(6)
+        F.write_text("the one before")
+        self.assertEqual(self.rendered(6, stop=True).st, "stopped")
+        self.assertEqual(F.read_text(), "the one before")
+        self.assertEqual([f.name for f in F.parent.iterdir()], [F.name])
+
+    def test_a_render_of_a_project_that_was_changed(self):
+        ask = self.asker()
+        f = self.P / "index.html"
+        f.write_text(f.read_text().replace('data-duration="6"', 'data-duration="9"', 1))
+        code, d = ask("/render", {})
+        self.assertEqual((code, d.get("rebuilt")), (409, True))
+        self.assertFalse(server.JOBS)
+        # changed while it was waiting for another job: the length is the one of now
+        self.assertEqual(self.rendered(9).st, "done")
+
+    def test_the_jobs_without_reading_a_project(self):
+        ask = self.asker()
+        self.assertEqual(ask(at="/api/jobs"), (200, {"jobs": []}))
+        server.JOBS["my-motion"] = server.Job(self.P, "render")
+        with mock.patch.object(project, "read", side_effect=OSError), mock.patch.object(project, "key", side_effect=OSError):
+            code, d = ask(at="/api/jobs")
+        self.assertEqual((code, [(j["kind"], j["st"]) for j in d["jobs"]]), (200, [("render", "wait")]))
+
+    @unittest.skipIf(os.name == "nt", "making links needs a right of its own there")
+    def test_a_linked_folder_in_the_preview(self):
+        ask = self.asker()
+        far = R2 / "shared"
+        shutil.move(self.P / "assets", far)
+        (self.P / "assets").symlink_to(far)
+        (far / "keys.json").write_text("{}")
+        (far / "keys.txt").write_text("x")
+        (far / ".hidden.png").write_text("x")
+        (R2 / "beside.png").write_text("x")
+        self.addCleanup((R2 / "beside.png").unlink)
+        (self.P / "assets2").symlink_to(R2 / "beside.png")
+        (self.P / "keys.png").symlink_to(far / "keys.txt")
+        at = lambda f: ask(at=f"/hf/my-motion/{f}")[0]
+        self.assertEqual(at("assets/beep.wav"), 200)
+        for f in (
+            "assets/keys.json", "assets/keys.txt", "assets/.hidden.png", "assets/%252ehidden.png", "keys.png",
+            "assets/../../other/beside.png", "%2e%2e/%2e%2e/other/beside.png", "%252e%252e/%252e%252e/other/beside.png",
+            "%252F" + str(R2 / "beside.png")[1:]
+        ):
+            self.assertEqual(at(f), 404, f)
+
+    def test_what_is_commented_out(self):
+        """a scene, a sound and a picture inside a comment are not in the video, and everything else keeps its number"""
+        f, g = (self.P / "index.html", self.P / "compositions/side.html")
+        host = project.HOST.search(f.read_text())[0]
+        gone = host.replace("compositions/side.html", "compositions/gone.html")
+        off = '<audio src="assets/beep.wav" data-start="0" data-duration="1"></audio>'
+        f.write_text(f.read_text().replace(host, f"<!-- {gone} {off} -->{host}<!-- <img src='assets/no.png'> -->"))
+        g.write_text(g.read_text().replace("<audio", f"<!-- {off} --><audio", 1))
+        project.prepare("my-motion")
+        M = json.loads((C / "my-motion/model.json").read_text())
+        for k in ("scenes", "xsound", "missing", "total"):
+            self.assertEqual(M[k], self.M[k])
+        self.assertNotIn("gone.html", project.comps(self.P))
+        x = M["xsound"][-1]
+        project.bake(self.P, {**edits.none(self.P), "change": [{"id": x[4], "was": x[5], "nth": [len(M["xsound"]) - 1, len(M["xsound"])], "vol": 0}]}, T / "out")
+        l = [project.attrs(a).get("data-volume") for h in ("index.html", *project.comps(self.P)) for a in project.AUDIO.findall((T / "out" / h).read_text())]
+        self.assertEqual(len(l), len(M["xsound"]))
+        self.assertEqual(l.count("0"), 1)
+        self.assertIn("gone.html", f.read_text())
+
+    def test_damaged_notes(self):
+        ask = self.asker()
         f = self.P / "review.json"
         f.write_text("{")
         code, d = ask()

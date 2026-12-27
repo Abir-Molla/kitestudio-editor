@@ -122,9 +122,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
         let next: (Bool) -> Void = { [self] saved in
             if answered { return }; answered = true
             if !saved && !ask("Your last change is not saved", "It could not be written to the project. If you quit now, that change is lost.") { return stay() }
-            get("/api/projects") { [self] d in
-                let list = (d.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any])?["projects"] as? [[String: Any]] ?? []
-                let jobs = list.compactMap { $0["job"] as? [String: Any] }.filter { ["wait", "run"].contains($0["st"] as? String ?? "") }
+            get("/api/jobs") { [self] d in
+                let list = (d.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any])?["jobs"] as? [[String: Any]]
+                let jobs = (list ?? []).filter { ["wait", "run"].contains($0["st"] as? String ?? "") }
+                // no answer is not "no jobs". A server this window only just started has none
+                if list == nil && (loaded || server == nil) && ownServer() != nil && !ask("\(name) is busy and does not answer", "A video may still be rendering. If you quit now, that render ends without a new file.") { return stay() }
                 if !jobs.isEmpty {
                     if !ask(jobs.contains { $0["kind"] as? String == "render" } ? "A video is still rendering" : "A job is still running", "You can quit. It goes on in the background, and the result is here when you open the app again.") { return stay() }
                 } else if let pid = ownServer() { kill(pid, SIGTERM) }

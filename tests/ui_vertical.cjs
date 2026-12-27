@@ -194,6 +194,23 @@ const ok = (name, c, more = "") => {
     x = await add("cut", 3.4);
     ok("a cut starts at the playhead and is short", x.a === 3.4 && x.b - x.a <= 1.01, x);
     ok("the length after it", near(await ev(() => PL.outTotal()), 8 - (x.b - x.a), 0.02));
+    {
+      /* one that takes only a breath of a phrase (0.07 s) */
+      const l = await ev(() => {
+        const v = byId([...SAY.keys()][1]);
+        change(() => Object.assign(cur(), { a: r2(v.b - 0.07), b: r2(v.b + 0.3) }));
+        return [v.a, v.b];
+      });
+      await wait(150);
+      await p.locator("#insp").getByText("Cut whole sentences instead").click();
+      const w = await ev(() => cur());
+      ok("a cut that only touches a sentence can take all of it", near(w.a, l[0] - 0.1, 0.02) && near(w.b, l[1] + 0.1, 0.02), [l, w]);
+      await p.keyboard.press("ControlOrMeta+z");
+      await p.keyboard.press("ControlOrMeta+z");
+      await z();
+      await ev((id) => select(id), x.id);
+      ok("and back in two steps", near(await ev(() => cur().a), x.a, 0.001), await ev(() => cur()));
+    }
     await go(3);
     await ev(() => setPlay(true));
     {

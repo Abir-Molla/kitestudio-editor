@@ -144,7 +144,7 @@ function takeProject(d) {
   LINES = M.xlines.map((l, k) => ({ a: l.a, b: l.b, text: l.text, i: k })).filter((l) => l.b > l.a);
   SAY = new Map(M.xlines.map((l) => [l.id, l]));
   VOL = new Map(M.xlines.map((l) => [l.v, l]));
-  SNDS = new Map(M.xsound.map(([, a, d, , id]) => [id, { a, b: r3(a + d) }]));
+  SNDS = new Map(M.xsound.map(([, a, d, , id, , , first]) => [id, { a, b: r3(a + d), first }]));
   CAPT = new Map(M.hfcaps.flatMap((c, i) => c.t.map((n) => [`stext/${c.s}/${n}`, { i, ids: c.t.map((n) => `stext/${c.s}/${n}`) }]))); // every text of a caption -> the caption it is in
   SECS = M.parts.map((p, i) => ({ title: p.title, n: i + 1, a: p.a, b: p.b })).filter((s) => s.b - s.a > 0.05);
   BASE = new Map(sceneItems().map((x) => [x.id, { ...x, src: "build" }]));
@@ -225,7 +225,11 @@ const own = (id) => {
   tidy = () => {
     if (E.items.some((x) => SPARE[x.type]?.(x))) E.items = E.items.filter((x) => !SPARE[x.type]?.(x));
   };
-const sndAt = (id) => [SNDS.get(id).a, SNDS.get(id).b];
+const sndAt = (id) => [SNDS.get(id).a, SNDS.get(id).b],
+  /* the phrases a cut takes something of, where they are now */
+  inCut = (x) => [...SAY.keys()].map(byId).filter((v) => v.a < x.b - 0.05 && v.b > x.a + 0.05),
+  /* a sound of a scene that is used again: how loud it is comes from its first use, as in the render */
+  firstOf = (id) => SNDS.get(id)?.first;
 const sceneOf = (id) => M.scenes?.find((s) => s.id === id.split("/")[1]),
   isCap = (x) => x.type === "stext" && CAPT.has(x.id),
   hand = (x) => !["stext", "pos", "loud", "say"].includes(x.type);
@@ -926,7 +930,7 @@ function drawLanes() {
     sclip = (id) => {
       const [a, b] = sndAt(id);
       if (b < ta || a > tb) return "";
-      const x = have.get(id),
+      const x = have.get(firstOf(id) || id),
         vol = x ? x.vol : 1,
         nm = sndName({ id }),
         cw = Math.max(10, (b - a) * pps);
@@ -1281,7 +1285,7 @@ function drawInsp() {
   if (x.type === "sound")
     f = `<div><label class="lab" for="fsn">Sound</label><select class="fld" id="fsn" data-p="snd">${[...new Set([...sids(), x.snd])].map((o) => `<option value="${esc(o)}" ${o === x.snd ? "selected" : ""}>${esc(sname(o))}</option>`).join("")}</select></div>${rng("vol", "Volume", Math.round(x.vol * 100), 0, 100, 5, Math.round(x.vol * 100) + "%")}<div><button class="btn s" data-e="hear">${ic("play")}Listen</button></div>`;
   if (x.type === "cut") {
-    const V = [...SAY.keys()].map(byId).filter((v) => v.a < x.b - 0.05 && v.b > x.a + 0.05),
+    const V = inCut(x),
       hit = LINES.filter((l) => V.some((v) => v.id === M.xlines[l.i].id) && l.text),
       half = V.some((v) => v.a < x.a - 0.05 || v.b > x.b + 0.05);
     f = `<div class="note">${ic("cut")}<div class="body">${!hit.length ? "Only silent video is removed." : half ? "The words inside the cut go too:" : "This also removes the voice for:"}${hit.map((l) => `<p style="margin-top:4px">"${esc(l.text)}"</p>`).join("")}</div></div>${half ? `<button class="btn" data-e="whole">Cut whole sentences instead</button>` : ""}`;
@@ -1304,13 +1308,20 @@ function drawPart(o, x, head) {
   if (x.type === "pos") return thingPanel(o, x, head);
   const v = Math.round(x.vol * 100),
     nm = sndName(x),
-    l = [...SNDS.keys()].filter((i) => sndName({ id: i }) === nm),
+    l = [...SNDS.keys()].filter((i) => sndName({ id: i }) === nm && !firstOf(i)),
     diff = l.filter((i) => Math.abs(byId(i).vol - x.vol) > 0.005).length,
     seg = [
       [0, "Off"],
       [0.5, "Low"],
       [1, "Normal"],
     ];
+  if (firstOf(x.id)) {
+    o.innerHTML =
+      head(`${nm} sound`, false) +
+      `<div class="note">${ic("info")}<div class="body">This scene is in the video more than once, and its sounds are the same each time. Change the first one, and this one changes too.</div></div>
+      <div class="row wrap"><button class="btn s" data-e="hear">${ic("play")}Listen</button><button class="btn s" data-e="first">Go to the first one</button></div>`;
+    return;
+  }
   o.innerHTML =
     head(`${nm} sound`, isChanged(x)) +
     `<div><span class="lab">How loud</span><div class="seg">${seg.map(([q, n]) => `<button data-e="loud" data-v="${q}" aria-pressed="${Math.abs(x.vol - q) < 0.005}">${n}</button>`).join("")}</div></div>${rng("vol", "Volume", v, 0, 200, 5, v + "%")}
@@ -1373,7 +1384,8 @@ const newId = () => `e-${Date.now()}${idn++ % 10}`;
 const loud = (v, all) => {
   const x = cur();
   if (x?.type !== "loud" || E.lock.sound) return;
-  const l = all ? [...SNDS.keys()].filter((i) => sndName({ id: i }) === sndName(x)) : [x.id];
+  if (firstOf(x.id)) return toast("Change the first one, and this one changes too");
+  const l = all ? [...SNDS.keys()].filter((i) => sndName({ id: i }) === sndName(x) && !firstOf(i)) : [x.id];
   change(() =>
     l.forEach((i) => {
       own(i).vol = v;
@@ -1495,6 +1507,7 @@ function del() {
   if (x.type === "pos") return hideIt();
   if (x.type === "loud" && !E.lock.sound) {
     loud(0);
+    if (firstOf(x.id)) return; // loud() said why
     return toast(`${sndName(x)} sound is off`, "Undo", () => undo(-1));
   }
   if (x.type === "say" && !E.lock.voice) {
@@ -2198,6 +2211,13 @@ const EA = {
     if (i) select(i);
   },
   loud: (v) => loud(+v),
+  first: () => {
+    const i = firstOf(E.sel);
+    if (!i) return;
+    if (E.playing) setPlay(false);
+    seek(sndAt(i)[0]);
+    select(i);
+  },
   loudall: () => {
     const x = cur();
     loud(x.vol, true);
@@ -2290,13 +2310,15 @@ const EA = {
       E.items = E.items.map((x) => (x.id === id ? structuredClone(BASE.get(id)) : x));
     });
   },
-  whole: () =>
+  whole: () => {
+    const h = inCut(cur());
+    if (!h.length) return;
     change(() => {
-      const x = cur(),
-        h = LINES.filter((l) => l.a < x.b - 0.1 && l.b > x.a + 0.1);
-      x.a = r2(Math.max(0, h[0].a - 0.1));
-      x.b = r2(Math.min(TL, h[h.length - 1].b + 0.1));
-    }),
+      const x = cur();
+      x.a = r2(Math.max(0, Math.min(...h.map((v) => v.a)) - 0.1));
+      x.b = r2(Math.min(TL, Math.max(...h.map((v) => v.b)) + 0.1));
+    });
+  },
   pickc: () => {
     const x = cur();
     try {

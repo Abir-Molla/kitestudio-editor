@@ -504,6 +504,7 @@ const A = {
     } catch (e) {
       b.disabled = false;
       toast(e.message);
+      if (e.body?.rebuilt) openProject(true);
     }
   },
   renstop: async (v, b) => {

@@ -35,6 +35,20 @@ fs.writeFileSync(
 ${C.map((_, i) => `tl.from("#c${i}", { y: -200, opacity: 0, duration: 0.4 }, ${0.2 + i / 10});`).join("\n")}
 tl.to("#pile", { x: 0, duration: 5 }, 1); window.__timelines["main"] = tl;</script></body></html>`,
 );
+/* a scene that is used twice, with a sound in it */
+{
+  const Q = `${T}/root/twice`,
+    use = (id, a) => `<div data-composition-id="${id}" data-composition-src="compositions/a.html" data-start="${a}" data-duration="2"></div>`;
+  copy(__dirname + "/sample", Q);
+  fs.writeFileSync(
+    Q + "/index.html",
+    `<!doctype html><html><head></head><body><div id="main" data-composition-id="main" data-width="1280" data-height="720" data-start="0" data-duration="4">${use("a1", 0)}<!-- ${use("a0", 1).replace("a.html", "gone.html")} -->${use("a2", 2)}</div></body></html>`,
+  );
+  fs.writeFileSync(
+    Q + "/compositions/a.html",
+    `<template><div data-composition-id="a" data-width="1280" data-height="720"><p>Hello</p><audio src="assets/beep.wav" data-start="0.5" data-duration="0.4" data-volume="1"></audio></div></template>`,
+  );
+}
 let n = 0,
   bad = 0;
 const ok = (name, c, more = "") => {
@@ -302,6 +316,26 @@ const ok = (name, c, more = "") => {
         ok(`nothing sticks out ${w} ${c}`, await ev(() => document.documentElement.scrollWidth <= innerWidth));
         await pic(`${w}-${c}`);
       }
+    /* the sound of a scene that is used twice: one volume, set at its first use */
+    await p.setViewportSize({ width: 1440, height: 900 });
+    await p.goto(`http://localhost:${PORT}/#/p/twice/edit`);
+    await p.waitForFunction(() => typeof PL !== "undefined" && PL && M?.name === "twice" && document.querySelector("#pwait")?.hidden, null, { timeout: 60000 });
+    await wait(300);
+    const snd = p.locator(".cl.loud"),
+      loud = () => ev(() => E.items.filter((x) => x.type === "loud").length);
+    ok("both uses are there, without the scene in a comment", (await snd.count()) === 2 && (await ev(() => M.scenes.length)) === 3);
+    await snd.nth(1).click();
+    ok("the second one has no volume of its own", !(await p.locator('#insp [data-e="loud"]').count()));
+    await pic("twice");
+    await p.keyboard.press("Delete");
+    await wait(150);
+    ok("Delete says so and changes nothing", !(await loud()) && /first one/.test(await p.locator("#toasts").innerText()), [await loud(), await p.locator("#toasts").innerText()]);
+    await p.locator("#insp").getByText("Go to the first one").click();
+    await wait(150);
+    ok("and shows the way to the first", (await p.locator('#insp [data-e="loud"]').count()) === 3, await ev(() => [E.sel, $("#insp").innerText]));
+    await p.locator('#insp [data-e="loud"]').first().click();
+    await wait(200);
+    ok("that turns both off", (await p.locator(".cl.loud.off").count()) === 2 && (await loud()) === 1, await loud());
   } catch (e) {
     bad++;
     console.log("STOPPED", e.message.slice(0, 700), e.stack.split("\n").filter((l) => /ui_many/.test(l))[0]);

@@ -413,10 +413,14 @@ class Job:
                     self.p = max(self.p, p0 + (.95 - p0) * min(100, int(m[-1])) / 100)
                 time.sleep(.3)
             system.patient(lambda: self.left.unlink(missing_ok=True))
-        if self.stopped:
-            raise InterruptedError
+        self.go_on()
         if self.proc.returncode:
             raise RuntimeError((log.read_text(errors="ignore").strip() or "The render stopped")[-400:])
+
+    def go_on(self):
+        """Stop also counts between two programs"""
+        if self.stopped:
+            raise InterruptedError
 
     @property
     def left(self):
@@ -456,7 +460,8 @@ class Job:
         new = F.with_name(f".{P.name}-new.mp4")
         E = project.bake(P, data, W)
         v, fps = project.renderer(P)
-        total = J(C / "model.json")["total"]
+        # the length of the project as it is in this copy: it can have changed while the job was waiting
+        total = E.total
         srt = F.with_suffix(".srt")
         try:
             self.p = .02
@@ -470,12 +475,14 @@ class Job:
                 cut, line = project.shorter(new, E.cuts, total, fps)
                 self.program(line, C / "cut.log", W)
                 system.over(cut, new, 20)
+            self.go_on()
             q = project.level(P, new)
             if q:
                 self.program(q[1], C / "level.log", W)
                 system.over(q[0], new, 20)
             if abs(length(new) - E.warp(total)) > 1:
                 raise RuntimeError("The new file is broken or too short. The one before is still there.")
+            self.go_on()
             try:
                 system.over(new, F, 20)
             except PermissionError:
@@ -488,6 +495,14 @@ class Job:
                 system.patient(lambda: new.with_name(new.stem + k).unlink(missing_ok=True))
             shutil.rmtree(W, ignore_errors=True)
         save(C / "rendered.json", {"at": time.time(), "rev": rv})
+        # nobody has watched this one yet
+        try:
+            with LOCK:
+                r = review(P)
+                if r.pop("final", None):
+                    save(P / "review.json", r)
+        except Bad:
+            pass
         self.text = "Ready to watch"
 
 
@@ -543,11 +558,15 @@ class H(BaseHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(b)
 
-    def file(self, root, rel, name=None):
-        """a file below root, with seeking (Range)"""
+    def file(self, root, rel, linked=False):
+        """a file below root, with seeking (Range). linked: also what is in a folder that is linked into root, as the render has it"""
         root = root.resolve()
-        f = (root / unquote(rel)).resolve()
-        if root not in f.parents or not f.is_file():
+        rel = Path(unquote(rel))
+        f = (root / rel).resolve()
+        inside = root in f.parents
+        if linked and not inside:
+            inside = not rel.anchor and not any(x.startswith(".") for x in rel.parts) and f.suffix.lower() in project.LINKED
+        if not inside or not f.is_file():
             raise Bad(404, "Not found")
         n = f.stat().st_size
         a, b, code = (0, n - 1, 200)
@@ -569,8 +588,6 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-cache")
         if code == 206:
             self.send_header("Content-Range", f"bytes {a}-{b}/{n}")
-        if name:
-            self.send_header("Content-Disposition", f'attachment; filename="{name}"')
         self.end_headers()
         if self.command == "HEAD":
             return
@@ -628,6 +645,9 @@ class H(BaseHTTPRequestHandler):
             return self.file(HERE / "web", "/".join(q[1:]))
         if u == "/api/projects":
             return self.send(200, projects())
+        # what the window asks before it closes: quick, and no project is read for it
+        if u == "/api/jobs":
+            return self.send(200, {"jobs": [j.view() for j in list(JOBS.values())]})
         if q[:2] == ["api", "p"] and len(q) in (3, 4):
             P = proj(q[2])
             j = JOBS.get(P.name)
@@ -669,7 +689,7 @@ class H(BaseHTTPRequestHandler):
                 return self.file(CACHE / P.name / "pages", r[1:])
             if any((x.startswith(".") for x in q[2:])) or Path(r).suffix.lower() not in project.KINDS:
                 raise Bad(404, "Not found")
-            return self.file(P, r)
+            return self.file(P, r, linked=True)
         if q[0] == "finished" and len(q) == 2:
             f = project.finished(proj(q[1]))
             if not f:
@@ -731,6 +751,8 @@ class H(BaseHTTPRequestHandler):
         if a == "restore":
             return self.send(200, restore(P, b.get("id"), b))
         if a == "render":
+            if not project.ready(P.name):
+                raise Bad(409, "This project was changed. Load the new version, then render again.", rebuilt=True)
             gone = project.missing(P)
             if gone:
                 raise Bad(

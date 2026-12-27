@@ -20,6 +20,11 @@ num = lambda v, d=0.0: float(v) if re.fullmatch(r"\s*-?\d*\.?\d+\s*", str(v)) el
 COMP = re.compile(r"<[a-zA-Z][^<>]*\bdata-composition-id\s*=[^<>]*>")
 HOST = re.compile(r"<([a-zA-Z][\w-]*)\b([^<>]*\bdata-composition-src\s*=[^<>]*)>\s*</\1>")
 AUDIO = re.compile(r"<audio\b([^<>]*)>(?:\s*</audio>)?", re.I)
+COMMENT = re.compile(r"(<style\b.*?</style>|<script\b.*?</script>)|<!--.*?-->", re.S | re.I)
+# a page without what is commented out in it. An empty comment stays, so the texts beside it keep their numbers
+quiet = lambda h: COMMENT.sub(lambda m: m[1] or "<!---->", h)
+# the same from a folder that is linked into the project. Not .json: outside the project that can be somebody's keys
+LINKED = KINDS - {".json"}
 # a sound file (or its id) that is somebody talking
 SPOKEN = re.compile(r"(^|[-_])(end)?-?(vo|voice|voiceover|narration|narrator|speech)[-_]?\d*([-_.]|$)", re.I)
 CAP = re.compile(r"(^|[\s_-])(cap|captions?|subtitles?)($|[\s_-])", re.I)
@@ -156,15 +161,23 @@ def finished(P):
 
 
 def comps(P):
-    return sorted({m for m in re.findall(r"""data-composition-src\s*=\s*["']([^"']+)["']""", (P / "index.html").read_text())})
+    """the files of its scenes, one for every time a scene is used"""
+    return re.findall(r"""data-composition-src\s*=\s*["']([^"']+)["']""", quiet((P / "index.html").read_text()))
 
 
 def key(P):
     """changes when one of its pages changes"""
     h = hashlib.sha1(f"kitestudio{VERSION}".encode())
-    for f in [P / "index.html", *(P / c for c in comps(P)), *sorted(P.glob("*.css"))]:
+    c = comps(P)
+    # before 0.3.6 these projects were read in another way, so their preview is made again
+    old = len(c) > len(set(c))
+    for f in [P / "index.html", *(P / x for x in sorted(set(c))), *sorted(P.glob("*.css"))]:
         if f.is_file():
-            h.update(f.name.encode() + f.read_bytes())
+            b = f.read_bytes()
+            h.update(f.name.encode() + b)
+            old = old or f.suffix != ".css" and re.search(rb"<!--(?:(?!-->).)*(<audio\b|\bdata-composition-src|\bsrc\s*=)", b, re.S | re.I)
+    if old:
+        h.update(b"0.3.6")
     return h.hexdigest()[:16]
 
 
@@ -260,7 +273,7 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="
 
 def read(P):
     """everything about the project: size, length, its pages (ready to show) and sounds"""
-    head, body = split((P / "index.html").read_text())
+    head, body = split(quiet((P / "index.html").read_text()))
     m = COMP.search(body)
     if not m:
         raise No("Its index.html has no composition in it")
@@ -300,7 +313,7 @@ def read(P):
         f = (P / h["data-composition-src"]).resolve()
         if P.resolve() not in f.parents or not f.is_file():
             raise No(f"One of its scenes is missing: {h['data-composition-src']}")
-        th, inner = split(f.read_text())
+        th, inner = split(quiet(f.read_text()))
         r = COMP.search(inner)
         cid = attrs(r[0])["data-composition-id"] if r else h.get("data-composition-id", "")
         if re.search(r"\bdata-composition-src\s*=", SCRIPT.sub("", inner)):
@@ -539,7 +552,7 @@ def caps_at(caps, lines, by):
 
 def model(P, R):
     """what the app gets to know about a project"""
-    snd, n = ([], {})
+    snd, n, first = ([], {}, {})
     caps = sorted(
         [{**c, "s": s["id"]} for s in R["scenes"] if not s.get("ro") for c in s["caps"]], key=lambda c: c["a"]
     )
@@ -562,6 +575,10 @@ def model(P, R):
                 mt.code(f"{src}|{at:g}|{d:g}"), at
             ]
         )
+        # a scene that is used again plays the sounds of the same file, so how loud they are is set at its first use
+        k = first.setdefault(tuple(x["~at"][:2]), snd[-1][4])
+        if k != snd[-1][4]:
+            snd[-1].append(k)
     T = R["total"]
     big = [s for s in R["scenes"][1:] if s["id"] != "captions"]
     big = [s for s in big if s["b"] - s["a"] < T - .05] or big
@@ -727,6 +744,10 @@ def bake(P, data, out):
     for f in {s["file"] for s in M["scenes"]} | {"index.html"}:
         if out.resolve() not in (out / f).resolve().parents:
             raise No("One of its pages is a link to another folder, and the app does not change files there")
+        # counted as read() counts: without what is commented out
+        t = (out / f).read_text()
+        if quiet(t) != t:
+            (out / f).write_text(quiet(t))
     by = {}
     L = M["xlines"]
     moved = {n: float(E.change[l["id"]]["by"]) for n, l in enumerate(L) if l["id"] in E.change}

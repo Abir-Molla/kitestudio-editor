@@ -348,10 +348,12 @@ sealed class App : Form
         quitting = true;
         if (!await Save() && !Ask("Your last change is not saved", "It could not be written to the project. If you close KiteStudio now, that change is lost.")) { quitting = false; return; }
         var jobs = new List<IDictionary<string, object>>();
-        var d = await Get("/api/projects");
+        var d = await Get("/api/jobs");
         if (d != null)
-            foreach (var p in ((IDictionary<string, object>)json.DeserializeObject(d))["projects"] as IEnumerable ?? new object[0])
-                if (((IDictionary<string, object>)p)["job"] is IDictionary<string, object> j && ("wait" == j["st"] as string || "run" == j["st"] as string)) jobs.Add(j);
+            foreach (var p in ((IDictionary<string, object>)json.DeserializeObject(d))["jobs"] as IEnumerable ?? new object[0])
+                if (p is IDictionary<string, object> j && ("wait" == j["st"] as string || "run" == j["st"] as string)) jobs.Add(j);
+        // no answer is not "no jobs". A server this window only just started has none
+        if (d == null && (loaded || server == null) && OwnServer() != null && !Ask("KiteStudio is busy and does not answer", "A video may still be rendering. If you close KiteStudio now, that render ends without a new file.")) { quitting = false; return; }
         if (jobs.Count > 0)
         {
             if (!Ask(jobs.Any(j => j["kind"] as string == "render") ? "A video is still rendering" : "A job is still running", "You can close KiteStudio. It goes on in the background, and the result is here when you open the app again.")) { quitting = false; return; }
