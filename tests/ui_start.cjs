@@ -136,7 +136,7 @@ const ok = (name, c, more = "") => {
     await drawerSays("Not added");
     await each("agents");
     await p.locator('[data-a="teach"][data-v]').click();
-    await drawerSays("Added");
+    await drawerSays(/^Added/); // "Not added" has the word too
     ok("the instruction is there", fs.readFileSync(skill, "utf8").includes("open -a KiteStudio"));
     ok("nothing for a program that is not here", !fs.existsSync(T + "/.agents"));
     await p.locator('.drawer [data-a="teach"]').click();
