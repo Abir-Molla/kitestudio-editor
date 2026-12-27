@@ -371,7 +371,7 @@ const line1 = (x) => {
   if (x.type === "pos") return `Box ${did(x)} ${scene()}`;
   if (VOL.has(x.id)) return `Voice ${x.vol < 0.005 ? "off" : `at ${Math.round(x.vol * 100)}%`}: "${esc(VOL.get(x.id).text)}"`;
   if (x.type === "loud") return `${sndName(x)} sound ${x.vol < 0.005 ? "off" : `at ${Math.round(x.vol * 100)}%`} at ${fmt(sndAt(x.id)[0])}`;
-  if (x.type === "say") return `Voice moved: "${esc(wordsOf(x))}" at ${fmt(w)}`;
+  if (x.type === "say") return `Voice moved${wordsOf(x) ? `: "${esc(wordsOf(x))}"` : ""} at ${fmt(w)}`;
   return `${x.type === "text" ? `Text "${esc(x.text)}"` : x.type === "stext" ? `${isCap(x) ? "Caption" : "Words"}: "${esc(x.text)}"` : x.type === "sound" ? `Sound "${esc(sname(x.snd))}"` : KIND[x.type]} ${x.type === "stext" && !isCap(x) ? scene() : `at ${fmt(w)}`}`;
 };
 function renDraw(d) {

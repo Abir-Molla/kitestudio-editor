@@ -5,6 +5,7 @@ import hashlib, html as H, math, re
 TAGS = re.compile(r"(<style\b.*?</style>|<script\b.*?</script>|<!--.*?-->|<[^>]*>)", re.S | re.I)
 # what HTML calls blank: a hard space is a text of its own, for the browser too
 WS = " \t\r\n\f"
+VAR = re.compile(r"""\sdata-var-text\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)""", re.I)
 code = lambda s: hashlib.sha1(s.encode()).hexdigest()[:8]
 
 
@@ -25,6 +26,9 @@ def put_texts(page, new):
             x = out[i]
             a = len(x) - len(x.lstrip())
             out[i] = x[:a] + H.escape(new[n]) + x[len(x.rstrip()):]
+            # HyperFrames writes the words of a variable over the text while it renders. These words are the person's own.
+            if i:
+                out[i - 1] = VAR.sub("", out[i - 1])
         n += 1
     return "".join(out)
 # A thing in a scene is one open tag, counted in page order. Moving it is a shift of its own (offset-path) in front of the

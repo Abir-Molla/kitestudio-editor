@@ -282,6 +282,16 @@ class Project(unittest.TestCase):
         st = server.state(self.P)
         self.assertEqual([x["check"] for x in st["stale"]], ["This box was changed in the project"])
 
+    def test_words_of_a_variable(self):
+        """HyperFrames fills data-var-text while it renders, so words changed by hand must not have it any more"""
+        import markup
+        page = '<div><b class="a" data-var-text="day" id="d">Friday</b><i data-var-text=\'name\'>Fern</i></div>'
+        self.assertEqual(
+            markup.put_texts(page, {0: "Saturday"}),
+            '<div><b class="a" id="d">Saturday</b><i data-var-text=\'name\'>Fern</i></div>'
+        )
+        self.assertEqual(markup.put_texts(page, {}), page)
+
     def test_a_scene_keeps_its_own_root(self):
         """a rule of index.html for #root is for that root only, also when the root of a scene has the same id"""
         P = T / "root/sameid"
