@@ -40,9 +40,10 @@ SHIFT = "offset-path:path({{q}}M{x:g} {y:g}{{q}});offset-anchor:0 0;offset-rotat
 HIDE = "clip-path:circle(0)!important;visibility:hidden!important"
 # Size: the scale property stands outside the transform GSAP writes. GSAP would take it into its own numbers when it first looks
 # at the element, so it is set after that look. It also stands outside the shift, so the shift is divided by it. An animation can
-# write over the size (every from() does) or over a colour that was picked (words that light up): KEEP puts them back at once.
+# write over the size (every from() does) or over a colour or font size that was picked (words that light up): KEEP
+# puts them back at once.
 KEEP = """(function(){document.querySelectorAll("[data-hc-size],[data-hc-keep]").forEach(function(e){if(e.hcKeep)return;e.hcKeep=1;var z=e.getAttribute("data-hc-size"),k=(e.getAttribute("data-hc-keep")||"").split(";").filter(Boolean).map(function(q){var i=q.indexOf(":");return[q.slice(0,i),q.slice(i+1)]});function fix(first){if(z&&(first===1||e.style.scale!==z)){if(window.gsap)gsap.getProperty(e,"scaleX");e.style.setProperty("scale",z,"important")}k.forEach(function(q){if(e.style.getPropertyPriority(q[0])!=="important")e.style.setProperty(q[0],q[1],"important")})}fix(1);new MutationObserver(fix).observe(e,{attributes:true,attributeFilter:["style"]})})})();"""
-KEPT = re.compile(r"(?:^|;)(background|color|-webkit-text-fill-color):([^;!]*)!important")
+KEPT = re.compile(r"(?:^|;)(font-size|background|color|-webkit-text-fill-color):([^;!]*)!important")
 N2 = lambda v: f"{round(v, 2):g}"
 
 
@@ -124,6 +125,8 @@ def look(m, shift):
         css.append(f"background:{m['fill']}!important")
     if m.get("ink"):
         css.append(ink(m["ink"], m.get("grad")))
+    if m.get("size"):
+        css.append(f"font-size:{m['size']:g}px!important")
     if m.get("hide"):
         css.append(HIDE)
     return (";".join(css), f'data-hc-size="{z:g}"' if z != 1 else "")
@@ -153,8 +156,9 @@ def closing(out, i):
 
 
 def put_moves(page, js, moves):
-    """what was done to the things of a scene. moves: {number of the thing: {dx, dy, s: size, fill, ink: colours, hide, ends: [[code of a
-    line, 0 or 1, x, y]], dots: [[selector, x, y, x, y]], with: [code], copies: [{dx, dy, s, fill, hide, at, words, inks}]}} -> (page, js).
+    """what was done to the things of a scene. moves: {number of the thing: {dx, dy, s: size, fill, ink: colours, size: font size, hide,
+    ends: [[code of a line, 0 or 1, x, y]], dots: [[selector, x, y, x, y]], with: [code], copies: [{dx, dy, s, fill, size,
+    hide, at, words, inks}]}} -> (page, js).
     with: rings and glows without words that stand behind the thing: they move and grow as it does. The last x, y of an end or a dot:
     how far it stood from the middle of the thing, so it keeps to the edge when the size changes."""
     if not moves:
@@ -202,7 +206,7 @@ def put_moves(page, js, moves):
             go[i] = (p[0] + m["dx"], p[1] + m["dy"])
             d = does.setdefault(i, {})
             d.update(
-                {k: m[k] for k in (("s", "fill", "ink", "grad", "hide") if i == at[n] else ("s", "hide")) if m.get(k)}
+                {k: m[k] for k in (("s", "fill", "ink", "grad", "size", "hide") if i == at[n] else ("s", "hide")) if m.get(k)}
             )
     for i, d in go.items():
         out[i] = styled(out[i], *look(does[i], d))

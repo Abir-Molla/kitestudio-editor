@@ -177,6 +177,39 @@ const ok = (name, c, more = "") => {
     await p.locator("#ftx").fill("Look here");
     await z();
     ok("its words", (await ev(() => PL.el(cur().id).textContent)) === "Look here", await ev(() => cur()));
+    /* its font size */
+    {
+      const w = () =>
+          ev(() => {
+            const e = PL.el(cur().id);
+            return [e.offsetWidth, parseFloat(getComputedStyle(e).fontSize)];
+          }),
+        size = async (v) => {
+          await p.locator("#r-size").fill(String(v));
+          await z();
+        },
+        a = await w();
+      await size(120);
+      await size(150);
+      const c = await w();
+      ok(
+        "an added text gets bigger",
+        near(c[0] / a[0], 1.5, 0.03) && near(c[1] / a[1], 1.5, 0.01) && (await p.locator("#v-size").innerText()) === "150%",
+        [a, c],
+      );
+      const f = await ev(() => [
+        document.querySelector("#hs .sel").getBoundingClientRect().width,
+        PL.el(cur().id).getBoundingClientRect().width * W0,
+      ]);
+      ok("its frame goes along", near(...f, 6), f);
+      await pic("size-added");
+      await p.locator("#ftx").fill("Look at this");
+      await size(100);
+      ok("100% is the size it had", (await w())[1] === a[1] && !("size" in (await ev(() => ({ ...cur() })))));
+      await p.locator("#ftx").fill("Look here");
+      await size(60);
+      ok("and smaller", near((await w())[0] / a[0], 0.6, 0.03));
+    }
     {
       await go(1.35);
       const bx = await ev(() => E.items.find((i) => i.type === "box" && i.src === "user")),
@@ -273,6 +306,69 @@ const ok = (name, c, more = "") => {
         "the words of a caption",
         (await ev(() => PL.scenes.list.find((s) => s.id === "short").w.document.querySelector("#w0").textContent)) === "First",
       );
+      await p.keyboard.press("Escape");
+    }
+    /* the font size of words that are in the video */
+    {
+      await go(1);
+      const id = await ev(() => {
+          const s = M.scenes.find((s) => s.id === "short");
+          return `stext/short/${s.texts.find((t) => t[1] === "A sample video")[0]}`;
+        }),
+        f = () =>
+          ev((id) => {
+            const q = PL.scenes.sizesOf(id)[0],
+              r = PL.scenes.box(id);
+            return [q.now, r[2], r[0] + r[2] / 2];
+          }, id),
+        size = async (v) => {
+          await p.locator("#r-tsize").fill(String(v));
+          await z();
+        },
+        none = () => ev(() => !E.items.some((i) => i.type === "pos" && i.size)),
+        tag = () => p.locator("#insp .tag").innerText();
+      await ev((id) => select(id), id);
+      await z();
+      const a = await f();
+      ok("words start at 100%", (await p.locator("#v-tsize").innerText()) === "100%" && !(await p.locator("[data-e=unsize]").count()));
+      await size(120);
+      await size(140);
+      const c = await f();
+      ok("words in the video get bigger, in their place", near(c[0] / a[0], 1.4, 0.01) && near(c[1] / a[1], 1.4, 0.03) && near(c[2], a[2]), [a, c]);
+      ok(
+        "and the panel says so",
+        (await p.locator("#v-tsize").innerText()) === "140%" &&
+          (await p.locator("[data-e=unsize]").isVisible()) &&
+          (await tag()) === "Changed by you",
+        await tag(),
+      );
+      await pic("size-words");
+      ok(
+        "they stay so while it plays",
+        await ev(async (id) => {
+          for (let g = 0.2; g < 5.8; g += 0.4) {
+            seekG(g);
+            await PL.settled();
+            const q = PL.scenes.sizesOf(id)[0];
+            if (Math.abs(q.now / q.was - 1.4) > 0.01) return false;
+          }
+          return true;
+        }, id),
+      );
+      await go(1);
+      await ev((id) => select(id), id);
+      await size(300);
+      await p.keyboard.press("Escape");
+      await p.keyboard.press("ControlOrMeta+z");
+      await z();
+      ok("one slide is one step back", near((await f())[0] / a[0], 1.4, 0.01), await f());
+      await ev((id) => select(id), id);
+      await p.locator("[data-e=unsize]").click();
+      await z();
+      ok("back to the original size", near((await f())[0], a[0], 0.05) && (await none()) && (await tag()) === "Original", await f());
+      await p.keyboard.press("ControlOrMeta+z");
+      await z();
+      ok("and undone", near((await f())[0] / a[0], 1.4, 0.01));
       await p.keyboard.press("Escape");
     }
     /* a sound effect */
@@ -397,7 +493,9 @@ const ok = (name, c, more = "") => {
         t === "arrow,blur,box,cover,cut,sound,text,zoom" &&
           d.change.some((c) => c.id === "loud/voice--/3" && c.vol === 0) &&
           d.change.some((c) => c.id === "say/voice/1") &&
-          d.change.some((c) => c.text === "First"),
+          d.change.some((c) => c.text === "First") &&
+          d.change.some((c) => c.size > 1) &&
+          d.add.find((c) => c.type === "text").size === 0.6,
         d,
       );
     }

@@ -253,6 +253,32 @@ const files = (d) =>
         JSON.stringify(await place(card + "~0")),
       );
       await pic("wide-copy");
+      /* the font size of words in it: the box goes back with everything */
+      {
+        const w = await ev((i) => PL.scenes.wordsIn(i).find(byId), card),
+          f = () => ev((w) => PL.scenes.sizesOf(w).map((q) => q.now / q.was), w);
+        await ev((w) => select(w), w);
+        await z();
+        await p.locator("#r-tsize").fill("300");
+        await z();
+        ok("it says when words get too big for their card", await p.locator("text=may be too long").isVisible());
+        await pic("wide-words-big");
+        await p.locator("#r-tsize").fill("105");
+        await z();
+        ok("and is quiet again when they fit", !(await p.locator("text=may be too long").count()));
+        await p.locator("#r-tsize").fill("150");
+        await z();
+        ok("bigger words in it", (await f()).length && (await f()).every((q) => near(q, 1.5, 0.01)), JSON.stringify(await f()));
+        await pic("wide-words");
+        await ev((i) => select(i), card);
+        ok("the box says it", /other font size/.test(await p.locator("#insp").innerText()));
+        await p.locator('#insp [data-e="reset"]').click();
+        await z();
+        ok("back to the original takes the size too", (await f()).every((q) => near(q, 1, 0.01)) && !(await ev(() => E.items.some((x) => x.size))));
+        await p.keyboard.press("ControlOrMeta+z");
+        await z();
+        ok("and undo brings it back", (await f()).every((q) => near(q, 1.5, 0.01)));
+      }
       /* words, also in the main page */
       {
         await ev(() => seekG(3.4));
@@ -277,7 +303,7 @@ const files = (d) =>
             .map((x) => x.id.split("/")[0])
             .sort()
             .join();
-        ok("saved", l === "loud,pos,stext", JSON.stringify(d));
+        ok("saved", l === "loud,pos,pos,stext", JSON.stringify(d));
         ok("the project itself is as it was", JSON.stringify(files(P)) === JSON.stringify(before));
       }
       /* play goes on by itself */
@@ -513,6 +539,10 @@ const files = (d) =>
                 E.sel = i;
                 tint("pfill", "#F5B301");
                 tint("pink", "#D93025");
+              },
+              (i) => {
+                const w = PL.scenes.wordsIn(i).find(byId);
+                if (w) sizeWords(w, 1.25);
               },
             ]) {
               const i = l.shift();

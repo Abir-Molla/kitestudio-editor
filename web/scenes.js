@@ -164,12 +164,12 @@ window.HCScenes = function (M) {
           .filter(Boolean)
           .map((q) => [q.slice(0, q.indexOf(":")), q.slice(q.indexOf(":") + 1)]),
       );
-      for (const m of css.matchAll(/(?:^|;)(background|color|-webkit-text-fill-color):([^;!]*)!important/g)) k.set(m[1], m[2]);
+      for (const m of css.matchAll(/(?:^|;)(font-size|background|color|-webkit-text-fill-color):([^;!]*)!important/g)) k.set(m[1], m[2]);
       if (k.size) e.setAttribute(LOOK.keep, [...k].map((q) => q.join(":")).join(";"));
       const v = (e.getAttribute("style") || "").trim();
       e.setAttribute("style", (v && !v.endsWith(";") ? v + ";" : v) + css);
     };
-  /* size, colour and hiding: markup.py look() */
+  /* size, colour, font size and hiding: markup.py look() */
   function look(e, m, dx, dy) {
     const z = m.s || 1;
     styled(
@@ -178,6 +178,7 @@ window.HCScenes = function (M) {
         dx || dy ? shift(dx / z, dy / z) : "",
         m.fill ? `background:${m.fill}!important` : "",
         m.ink ? ink(m.ink, m.grad) : "",
+        m.size ? `font-size:${+m.size}px!important` : "",
         m.hide ? LOOK.hide : "",
       ]
         .filter(Boolean)
@@ -202,7 +203,7 @@ window.HCScenes = function (M) {
     for (const [e, z] of s.kept) if (z) sizeOf(s.w, e, z);
     keep(s);
   };
-  /* an animation can write over the size (every from() does) or a colour that was picked (words that light up): put them back. markup.py KEEP */
+  /* an animation can write over the size (every from() does) or a colour or font size that was picked (words that light up): put them back. markup.py KEEP */
   const keep = (s) => {
     for (const [e, z, l] of s.kept || []) {
       if (z && e.style.scale !== z) sizeOf(s.w, e, z);
@@ -259,6 +260,7 @@ window.HCScenes = function (M) {
     RE = /("?\bx"?:)(-?[\d.]+)(,"?y"?:)(-?[\d.]+)/g,
     target = (r) => (r.match(/\("([^"]+)"/) || ["", ""])[1].split(",").filter(Boolean);
   function put(s) {
+    if (s.nodes?.length) s.px = s.nodes.map((n) => parseFloat(s_(n.parentElement).fontSize)); // how big the words are without the edits
     if (!s.P.length) return s.src;
     const wires = new Map(),
       dots = new Map(),
@@ -297,7 +299,7 @@ window.HCScenes = function (M) {
         if (e) {
           const g = go.get(e) || go.set(e, { d: [0, 0], m: {} }).get(e);
           g.d = [g.d[0] + x.dx, g.d[1] + x.dy];
-          for (const k of e === at(x) ? ["s", "fill", "ink", "grad", "hide"] : ["s", "hide"]) if (x[k]) g.m[k] = x[k];
+          for (const k of e === at(x) ? ["s", "fill", "ink", "grad", "size", "hide"] : ["s", "hide"]) if (x[k]) g.m[k] = x[k];
         }
     for (const [e, g] of go) look(e, g.m, ...g.d);
     copies(
@@ -571,8 +573,13 @@ window.HCScenes = function (M) {
     const now = wrong(),
       v = node.nodeValue;
     node.nodeValue = s.raw[n];
+    const big = [...new Set([...mine].map((k) => s.nodes[k].parentElement))]
+      .filter((q) => q.style.getPropertyPriority("font-size"))
+      .map((q) => [q, q.style.fontSize]);
+    for (const [q] of big) q.style.setProperty("font-size", s.px[s.nodes.findIndex((k) => k.parentElement === q)] + "px");
     const was = wrong();
     node.nodeValue = v;
+    for (const [q, z] of big) q.style.setProperty("font-size", z, "important");
     return ![...now].some((k) => !was.has(k));
   }
   /* ---- things that can be moved: a card, a picture, a group of them. Inline words move with the block around them */
@@ -859,6 +866,18 @@ window.HCScenes = function (M) {
           .filter((x, i, l) => x && l.findIndex((y) => y.id === x.id) === i)
       : [];
   };
+  /* the words of one line (a heading can have two parts): whose words they are, how big they were and how big they are now */
+  const sizesOf = (id) => {
+    const m = new Map();
+    for (const i of row(id)) {
+      const [s, e] = elOf(i),
+        n = +i.split("/")[2];
+      if (!e?.dataset?.n) continue;
+      const now = parseFloat(s_(e).fontSize);
+      m.set(`pos/${s.id}/${e.dataset.n}`, [s.px?.[n] || now, now]);
+    }
+    return [...m].map(([id, [was, now]]) => ({ id, was, now }));
+  };
   /* where a copy of it has to stand when it is not placed by itself: its place and size beside its neighbours */
   const spot = (id) => {
     const [, e] = elOf(id);
@@ -886,6 +905,7 @@ window.HCScenes = function (M) {
     paintOf,
     inkOf,
     inksIn,
+    sizesOf,
     spot,
     copyWords,
     colours,

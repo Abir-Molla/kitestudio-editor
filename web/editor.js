@@ -276,6 +276,7 @@ const NEED = [
     "by",
     "fill",
     "ink",
+    "size",
     "hide",
     "copies",
   ],
@@ -415,7 +416,7 @@ const near = (p, q) =>
   p === q ||
   (typeof p === "number" && typeof q === "number" && Math.abs(p - q) < 0.06) ||
   (Array.isArray(p) && Array.isArray(q) && p.every((v, i) => near(v, q[i])));
-const DEF = { look: "box", dim: true, strength: 18 };
+const DEF = { look: "box", dim: true, strength: 18, size: 1 };
 const isChanged = (x) =>
   SPARE[x.type]
     ? !SPARE[x.type](x)
@@ -1277,7 +1278,7 @@ function drawInsp() {
       ["third", "Name card"],
     ]
       .map((o) => `<option value="${o[0]}" ${o[0] === x.look ? "selected" : ""}>${o[1]}</option>`)
-      .join("")}</select></div>`;
+      .join("")}</select></div>${rng("size", "Font size", Math.round((x.size || 1) * 100), 50, 300, 5, Math.round((x.size || 1) * 100) + "%")}`;
   if (isVoice(x)) {
     const by = x.by;
     f = `${wordsOf(x) ? `<p>"${esc(wordsOf(x))}"</p>` : ""}<div><span class="lab">Move the voice</span><div class="row"><button class="btn s" data-e="nudge" data-v="-0.1">${ic("back")}0.1 s earlier</button><button class="btn s" data-e="nudge" data-v="0.1">0.1 s later${ic("chev")}</button></div>${Math.abs(by) > 0.011 ? `<p class="sm mut num" style="margin-top:6px">Now ${Math.abs(by).toFixed(2)} s ${by > 0 ? "later" : "earlier"} than in the original.</p>` : ""}</div><div>${rng("vol", "Volume", Math.round(volNow(x) * 100), 0, 200, 5, Math.round(volNow(x) * 100) + "%")}</div><p class="sm mut">Drag it in the timeline. Its caption moves with it, the picture stays.</p>`;
@@ -1347,7 +1348,7 @@ function drawScene(o, x) {
     o.innerHTML =
       head(
         isCap(x) ? "Caption" : "Words on screen",
-        l.some((i) => isChanged(byId(i))),
+        l.some((i) => isChanged(byId(i))) || inked(x) || isSized(x),
       ) +
       l
         .map(
@@ -1355,7 +1356,7 @@ function drawScene(o, x) {
             `<div><label class="lab" for="sx${k}">${l.length > 1 ? `Part ${k + 1} of ${l.length}` : "Words"}</label><textarea class="fld" id="sx${k}" rows="1" style="resize:none;overflow:hidden" maxlength="120" data-sx="${esc(i)}">${esc(words(i))}</textarea></div>`,
         )
         .join("") +
-      `<div id="sfit"></div>${ch && same.length && !isCap(x) ? `<div><button class="btn s" data-e="same">Change it in ${many(same.length, "other place")} too</button><p class="sm mut" style="margin-top:4px">"${esc(was)}" is also there.</p></div>` : ""}<p class="sm mut">${isCap(x) ? "This changes the caption on the picture." : "This changes the picture only."} The voice stays the same.</p>${!isCap(x) && PL?.scenes.thingOf(x.id) ? `<div><button class="btn s" data-e="words" data-v="${PL.scenes.thingOf(x.id)}">${ic("move")}Its box: move, size, copy</button></div>` : ""}${!isCap(x) && PL?.scenes.box(x.id) && PL.scenes.inkOf(x.id) ? `<div><span class="lab">Colour</span>${swatches("pink", inkNow(x), seenColours())}${inked(x) ? `<button class="btn s" style="margin-top:8px" data-e="uninks">Back to the original colour</button>` : ""}</div>` : ""}
+      `<div id="sfit"></div>${ch && same.length && !isCap(x) ? `<div><button class="btn s" data-e="same">Change it in ${many(same.length, "other place")} too</button><p class="sm mut" style="margin-top:4px">"${esc(was)}" is also there.</p></div>` : ""}<p class="sm mut">${isCap(x) ? "This changes the caption on the picture." : "This changes the picture only."} The voice stays the same.</p>${!isCap(x) && PL?.scenes.thingOf(x.id) ? `<div><button class="btn s" data-e="words" data-v="${PL.scenes.thingOf(x.id)}">${ic("move")}Its box: move, size, copy</button></div>` : ""}${!isCap(x) && PL?.scenes.box(x.id) && PL.scenes.inkOf(x.id) ? `${sizePanel(x.id)}<div><span class="lab">Colour</span>${swatches("pink", inkNow(x), seenColours())}${inked(x) ? `<button class="btn s" style="margin-top:8px" data-e="uninks">Back to the original colour</button>` : ""}</div>` : ""}
       ${l.some((i) => isChanged(byId(i))) ? `<div><button class="btn s" data-e="reset">Back to the original words</button></div>` : ""}`;
     $$("[data-sx]", o).forEach(grow);
     fitNote();
@@ -1366,12 +1367,12 @@ const grow = (q) => {
   q.style.height = "auto";
   q.style.height = q.scrollHeight + 2 + "px";
 };
-/* longer words can run out of their card: say so, the picture shows it */
+/* longer or bigger words can run out of their card: say so, the picture shows it */
 function fitNote() {
   const o = $("#sfit"),
     x = cur();
   if (!o || !x || !PL) return;
-  const bad = isChanged(x) && !isCap(x) && PL.scenes.fits(x.id) === false;
+  const bad = !isCap(x) && (isChanged(x) || isSized(x)) && PL.scenes.fits(x.id) === false;
   o.innerHTML = bad
     ? `<div class="note warn">${ic("warn")}<div class="body">These words may be too long for their place. Look at the picture.</div></div>`
     : "";
@@ -1966,6 +1967,12 @@ document.addEventListener("input", (e) => {
   } else if (p === "strength") {
     x.strength = +e.target.value;
     $("#v-strength").textContent = x.strength;
+  } else if (p === "size") {
+    const z = +e.target.value;
+    if (z === 100) delete x.size;
+    else x.size = z / 100;
+    $("#v-size").textContent = z + "%";
+    PL?.settled().then(handles);
   } else if (p === "snd") {
     x.snd = e.target.value;
     x.b = r2(Math.min(TL, x.a + slong(x.snd)));
@@ -1978,7 +1985,7 @@ document.addEventListener("change", (e) => {
   const p = e.target.dataset?.p,
     x = p && $("#ed") && cur();
   if (!x) return;
-  if (["zoom", "text", "snd"].includes(p) || x.type === "loud" || (p === "vol" && x.type === "say")) drawInsp();
+  if (["zoom", "snd"].includes(p) || x.type === "loud" || (p === "vol" && x.type === "say")) drawInsp();
   if (x.type === "sound" && (p === "snd" || p === "vol")) hear(x.snd, x.vol);
   if (p === "a") {
     const t = parseT(e.target.value),
@@ -2283,6 +2290,7 @@ const EA = {
         for (const y of inkedIn(id)) {
           delete y.ink;
           delete y.grad;
+          delete y.size;
         }
         const x = own(id),
           c = x.copies;

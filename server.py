@@ -215,6 +215,8 @@ COLOUR = lambda v: isinstance(v, str) and bool(re.fullmatch(r"#[0-9A-Fa-f]{6}", 
 def look_ok(x):
     return (
         x.get("s") is None or (NUM(x["s"]) and .05 <= x["s"] <= 10)
+    ) and (
+        x.get("size") is None or (NUM(x["size"]) and 1 <= x["size"] <= 3000)
     ) and all(
         (x.get(k) is None or COLOUR(x[k]) for k in ("fill", "ink"))
     ) and all((x.get(k) in (None, True, False) for k in ("hide", "grad")))
@@ -225,7 +227,7 @@ def copy_ok(c):
         (q.isdigit() and f(v) for q, v in (c.get(k) or {}).items())
     )
     return set(c) <= {
-        "dx", "dy", "s", "fill", "ink", "grad", "at", "words", "inks"
+        "dx", "dy", "s", "fill", "ink", "grad", "size", "at", "words", "inks"
     } and all((NUM(c.get(k)) and abs(c[k]) < 3000 for k in ("dx", "dy"))) and look_ok(c) and (
         c.get("at") is None or (isinstance(c["at"], list) and len(c["at"]) == 4 and all(map(NUM, c["at"])))
     ) and by("words", lambda v: isinstance(v, str) and len(v) < 400) and by("inks", COLOUR)
@@ -299,6 +301,7 @@ def check_items(items, M, P):
         ok = ok and (x["type"] != "zoom" or x["rect"][2] > 100) and re.match(
             r"^#[0-9A-Fa-f]{6}$", x.get("color") or "#FFFFFF"
         ) and re.match(r"^[a-z]{0,10}$", x.get("look") or "")
+        ok = ok and (x["type"] != "text" or x.get("size") is None or (NUM(x["size"]) and .2 <= x["size"] <= 5))
         ok = ok and (
             x["type"] != "sound"
             or (

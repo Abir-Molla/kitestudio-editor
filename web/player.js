@@ -37,7 +37,7 @@
     const k = JSON.stringify(
       items
         .filter((x) => ["stext", "pos", "loud", "say"].includes(x.type))
-        .map((x) => [x.id, x.text, x.dx, x.dy, x.vol, x.by, x.s, x.fill, x.ink, x.hide, x.copies]),
+        .map((x) => [x.id, x.text, x.dx, x.dy, x.vol, x.by, x.s, x.fill, x.ink, x.size, x.hide, x.copies]),
     );
     if (k !== key) {
       key = k;

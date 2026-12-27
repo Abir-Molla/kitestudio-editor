@@ -91,6 +91,8 @@ The three tabs at the top are **Review** (only watch and leave notes), **Edit** 
 
 This changes the picture, not the voice. Captions can be changed the same way.
 
+**Bigger or smaller words:** click the words and drag **Font size** on the right. They keep their place and their movement, and the app tells you when they run out of their card. **Back to the original size** takes it back. A text you added yourself has the same slider.
+
 ## Move or recolour something in the picture
 
 1. Click a box, a card or a logo in the picture. It gets a blue frame.

@@ -56,6 +56,12 @@
       `M${n(x1 - u * h - v * h * 0.7)} ${n(y1 - v * h + u * h * 0.7)}L${n(x1)} ${n(y1)}L${n(x1 - u * h + v * h * 0.7)} ${n(y1 - v * h - u * h * 0.7)}`,
     ];
   }
+  /* the style of an added text that is z times as big (edits.py text_size) */
+  const TEXT = { key: [44, [14, 26], 14], tick: [44, [16, 30], 16], third: [38, [20, 36, 20, 28], 18] };
+  const textSize = (k, z) => {
+    const [f, pad, r] = TEXT[k] || [44, [16, 28], 16];
+    return `;font-size:${fx(f * z, 1)}px;padding:${pad.map((v) => fx(v * z, 1) + "px").join(" ")};border-radius:${fx(r * z, 1)}px`;
+  };
   function draw(x, n) {
     const i = `ed${n}`,
       a = x.a,
@@ -103,9 +109,10 @@
       ];
     }
     if (x.type === "text") {
-      const k = x.look || "label";
+      const k = x.look || "label",
+        z = x.size || 1;
       return [
-        `<div class="etx ${k}" id="${i}" style="left:${fx(x.x, 0)}px;top:${fx(x.y, 0)}px">${esc(x.text)}</div>\n`,
+        `<div class="etx ${k}" id="${i}" style="left:${fx(x.x, 0)}px;top:${fx(x.y, 0)}px${z !== 1 ? textSize(k, z) : ""}">${esc(x.text)}</div>\n`,
         [`${tw}.fromTo("#${i}",{opacity:0,y:16},{opacity:1,y:0,duration:0.35,ease:"power3.out",immediateRender:false},${f3(a)});`, off],
       ];
     }

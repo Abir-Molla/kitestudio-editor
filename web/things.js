@@ -4,7 +4,7 @@
 const isCopy = (id) => /\/\d+~\d+$/.test(id || ""),
   ofCopy = (id) => /^(.*)~(\d+)$/.exec(id).slice(1),
   LIMIT = [0.1, 6];
-const plainThing = (x) => !x.dx && !x.dy && (x.s || 1) === 1 && !x.fill && !x.ink && !x.hide && !x.copies?.length;
+const plainThing = (x) => !x.dx && !x.dy && (x.s || 1) === 1 && !x.fill && !x.ink && !x.size && !x.hide && !x.copies?.length;
 /* the copy with this id, as the item list holds it */
 const copyOf = (id) => {
   const [p, k] = ofCopy(id);
@@ -138,7 +138,7 @@ function takeThing(id = E.sel) {
   const p = isCopy(id) ? ofCopy(id)[0] : id,
     x = byId(id),
     c = { dx: x.dx || 0, dy: x.dy || 0 };
-  for (const k of ["s", "fill", "ink", "grad", "at"]) if (x[k]) c[k] = structuredClone(x[k]);
+  for (const k of ["s", "fill", "ink", "grad", "size", "at"]) if (x[k]) c[k] = structuredClone(x[k]);
   if (isCopy(id)) {
     if (x.words) c.words = { ...x.words };
     if (x.inks) c.inks = { ...x.inks };
@@ -204,13 +204,30 @@ const inked = (x) => {
   const q = x.type === "stext" && PL?.scenes.inkOf(x.id);
   return !!q && !!E.items.find((y) => y.id === q.id)?.ink;
 };
-/* the words of a box have their colours on items of their own; they go back together with it */
+/* ---- font size: of all the words of a line together, so a heading in two colours stays one heading */
+const wordSize = (id) => {
+  const q = PL?.scenes.sizesOf(id)[0];
+  return q ? (E.items.find((y) => y.id === q.id)?.size || q.now) / q.was : 1;
+};
+const isSized = (x) => !isCap(x) && Math.abs(wordSize(x.id) - 1) > 0.005;
+const sizeWords = (id, z) => {
+  for (const q of PL.scenes.sizesOf(id)) {
+    const x = own(q.id);
+    if (Math.abs(z - 1) < 0.005) delete x.size;
+    else x.size = Math.round(q.was * z * 10) / 10;
+  }
+};
+const sizePanel = (id) => {
+  const z = pct(wordSize(id));
+  return `<div>${rng("tsize", "Font size", clamp(z, 30, 300), 30, 300, 5, z + "%")}${z !== 100 ? `<button class="btn s" style="margin-top:8px" data-e="unsize">Back to the original size</button>` : ""}</div>`;
+};
+/* the words of a box have their colours and sizes on items of their own; they go back together with it */
 const inkedIn = (id) =>
   PL && !isCopy(id)
     ? PL.scenes
         .inksIn(id)
         .map((q) => E.items.find((y) => y.id === q.id))
-        .filter((y) => y?.ink)
+        .filter((y) => y?.ink || y?.size)
     : [];
 /* what was changed, in words */
 const did = (x) => {
@@ -219,7 +236,9 @@ const did = (x) => {
   const w = way(x);
   if (w) l.push("moved " + w);
   if ((x.s || 1) !== 1) l.push(`${pct(x.s)}% of its size`);
-  if (x.fill || x.ink || inkedIn(x.id).length) l.push("other colour");
+  const in_ = inkedIn(x.id);
+  if (x.fill || x.ink || in_.some((y) => y.ink)) l.push("other colour");
+  if (x.size || in_.some((y) => y.size)) l.push("other font size");
   if (x.copies?.length) l.push(x.copies.length === 1 ? "copied" : `copied ${x.copies.length} times`);
   return l.join(", ");
 };
@@ -300,6 +319,10 @@ Object.assign(EA, {
       delete x.grad;
     });
   },
+  unsize: () => {
+    change(() => sizeWords(E.sel, 1));
+    frames();
+  },
 });
 /* live fields: one step of undo for each slide or typed word */
 document.addEventListener(
@@ -307,7 +330,7 @@ document.addEventListener(
   (e) => {
     const p = e.target.dataset?.p,
       w = e.target.dataset?.cw,
-      x = (w !== undefined || ["psize", "pfill", "pink"].includes(p)) && $("#ed") && cur();
+      x = (w !== undefined || ["psize", "tsize", "pfill", "pink"].includes(p)) && $("#ed") && cur();
     if (!x) return;
     e.stopImmediatePropagation();
     const key = (p || "cw" + w) + x.id;
@@ -321,6 +344,10 @@ document.addEventListener(
     } else if (p === "psize") {
       if (PL.scenes.place(x.id)) sizeTo(x.id, +e.target.value / 100);
       $("#v-psize").textContent = pct(cur()?.s || 1) + "%";
+    } else if (p === "tsize") {
+      sizeWords(x.id, +e.target.value / 100);
+      $("#v-tsize").textContent = e.target.value + "%";
+      PL.settled().then(fitNote);
     } else {
       tint(p, e.target.value.toUpperCase());
       e.target.parentElement.style.setProperty("--c", e.target.value);
@@ -333,7 +360,7 @@ document.addEventListener(
 document.addEventListener(
   "change",
   (e) => {
-    if (e.target.dataset?.cw !== undefined || ["psize", "pfill", "pink"].includes(e.target.dataset?.p)) {
+    if (e.target.dataset?.cw !== undefined || ["psize", "tsize", "pfill", "pink"].includes(e.target.dataset?.p)) {
       e.stopImmediatePropagation();
       liveKey = null;
       drawInsp();

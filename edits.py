@@ -8,8 +8,9 @@ and the render both read it through this file. No edits.json = no change.
   change   something the project itself has:
              stext/<scene>/<n>   other words for the n-th text of that scene
              pos/<scene>/<n>     the n-th thing in it, moved by dx, dy pixels (with the ends of the lines and the dots that go
-                                 along), "s" times as big, in another colour ("fill" behind it, "ink" for its words), hidden, or
-                                 copied ("copies": each with a place, size, colours and words of its own)
+                                 along), "s" times as big, in another colour ("fill" behind it, "ink" for its words), with its
+                                 words in another font size ("size", in pixels), hidden, or copied ("copies": each with a
+                                 place, size, colours and words of its own)
              loud/<file>/<n>     how loud a sound is, 1 = as it was made, 0 = off
              say/voice/<n>       a phrase of the voice, "by" seconds later
            "was" says which text or thing it was made for, so it follows when the project changes. "nth" = which of several equal ones.
@@ -21,9 +22,9 @@ import system
 FOOT = ("blur", "cover", "cut", "sound")
 TYPES = ("zoom", "box", "arrow", "text", *FOOT)
 PROPS = {
-    "zoom": ("rect",), "box": ("rect", "look", "dim"), "arrow": ("pts",), "text": ("x", "y", "text", "look"),
+    "zoom": ("rect",), "box": ("rect", "look", "dim"), "arrow": ("pts",), "text": ("x", "y", "text", "look", "size"),
     "blur": ("rect", "strength"), "cover": ("rect", "color"), "cut": (), "sound": ("snd", "vol"), "stext": ("text",),
-    "pos": ("dx", "dy", "s", "fill", "ink", "grad", "hide", "ends", "dots", "with", "copies"), "loud": ("vol",),
+    "pos": ("dx", "dy", "s", "fill", "ink", "grad", "size", "hide", "ends", "dots", "with", "copies"), "loud": ("vol",),
     "say": ("by",)
 }
 # what the project itself has: changed, never added or removed
@@ -235,6 +236,14 @@ def arrow_paths(pts):
     )
 
 
+def text_size(k, z):
+    """the style of an added text that is z times as big (web/engine.js textSize)"""
+    f, pad, r = {
+        "key": (44, (14, 26), 14), "tick": (44, (16, 30), 16), "third": (38, (20, 36, 20, 28), 18)
+    }.get(k, (44, (16, 28), 16))
+    return f";font-size:{f * z:.1f}px;padding:{' '.join(f'{v * z:.1f}px' for v in pad)};border-radius:{r * z:.1f}px"
+
+
 def draw(x, n):
     """one edit -> (html inside the stage, [gsap lines on tl_screen]); web/engine.js draws the same thing in the preview"""
     i = f"ed{n}"
@@ -277,8 +286,10 @@ def draw(x, n):
         )
     if x["type"] == "text":
         k = x.get("look", "label")
+        z = x.get("size") or 1
+        big = text_size(k, z) if z != 1 else ""
         return (
-            f'<div class="etx {k}" id="{i}" style="left:{x["x"]:.0f}px;top:{x["y"]:.0f}px">{e(x["text"])}</div>\n',
+            f'<div class="etx {k}" id="{i}" style="left:{x["x"]:.0f}px;top:{x["y"]:.0f}px{big}">{e(x["text"])}</div>\n',
             [
                 f'{tw}.fromTo("#{i}",{{opacity:0,y:16}},{{opacity:1,y:0,duration:0.35,ease:"power3.out",immediateRender:false}},{a:.3f});',
                 off
@@ -291,7 +302,7 @@ def touched(x):
     """was anything done to this thing at all"""
     return bool(
         x.get("dx") or x.get("dy") or (x.get("s") or 1) != 1
-        or any((x.get(k) for k in ("fill", "ink", "hide", "copies")))
+        or any((x.get(k) for k in ("fill", "ink", "size", "hide", "copies")))
     )
 
 

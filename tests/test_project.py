@@ -125,6 +125,33 @@ class Project(unittest.TestCase):
             with self.assertRaises(server.Bad):
                 self.send(its + [{**bad, "src": "user"}])
 
+    def test_font_size(self):
+        """words of the project and an added text in another size: that alone is an edit, and the copy that is rendered has it"""
+        n = self.el("side", 'id="c1"')
+        c = {"dx": 300, "dy": 0, "size": 20}
+        its = [
+            {"id": f"pos/side/{n}", "type": "pos", "a": 1, "b": 6, "dx": 0, "dy": 0, "size": 42.5, "copies": [c]},
+            {
+                "id": "e-1", "type": "text", "src": "user", "a": 1, "b": 3, "x": 50, "y": 60, "text": "Big",
+                "look": "label", "size": 1.5
+            }
+        ]
+        self.assertEqual(self.send(its)["problems"], {})
+        d = json.loads((self.P / "edits.json").read_text())
+        self.assertEqual((d["change"][0]["size"], d["change"][0]["copies"], d["add"][0]["size"]), (42.5, [c], 1.5))
+        st = server.state(self.P)
+        self.assertEqual(
+            (sorted((x["size"] for x in st["items"] if x.get("size"))), st["stale"]), ([1.5, 42.5], [])
+        )
+        project.bake(self.P, d, T / "out")
+        s = (T / "out/compositions/side.html").read_text()
+        self.assertRegex(s, r'data-hc-keep="font-size:42.5px"[^>]*font-size:42.5px!important')
+        self.assertRegex(s, r'data-hc-keep="font-size:20px"[^>]*font-size:20px!important')
+        self.assertIn("font-size:66.0px", (T / "out/index.html").read_text())
+        for i, z in ((0, 0), (0, "big"), (0, 9999), (0, True), (1, .1), (1, 9), (1, "2")):
+            with self.assertRaises(server.Bad):
+                self.send([{**x, "size": z} if k == i else x for k, x in enumerate(its)])
+
     def test_added_things(self):
         """a box, a zoom, a cut and a sound"""
         x = lambda i, t, a, b, **k: {"id": i, "type": t, "src": "user", "a": a, "b": b, **k}
@@ -684,7 +711,10 @@ class Parity(unittest.TestCase):
             (
                 {"type": "box", "rect": [1, 2, 3, 4], "look": "circle"}, {"type": "arrow", "pts": [10, 20, 300, 400]},
                 {"type": "text", "x": 5, "y": 6, "text": "a < b", "look": "third"},
-                {"type": "blur", "rect": [1, 2, 3, 4], "strength": 9},
+                *(
+                    {"type": "text", "x": 5, "y": 6, "text": "A", "look": k, "size": z}
+                    for k in ("label", "key", "tick", "third") for z in (.5, .85, 1.25, 3)
+                ), {"type": "blur", "rect": [1, 2, 3, 4], "strength": 9},
                 {"type": "cover", "rect": [1, 2, 3, 4], "color": "#112233"}
             )
         ):
