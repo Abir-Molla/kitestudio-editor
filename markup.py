@@ -269,4 +269,5 @@ def put_moves(page, js, moves):
         rows[i] = r
     page = "".join(out)
     js = "\n".join(rows)
-    return (page, js + (KEEP + "\n" if "data-hc-size=" in page or "data-hc-keep=" in page else ""))
+    # its own line and a semicolon: a script without one at its end would call its last value with KEEP
+    return (page, js + ("\n;" + KEEP + "\n" if "data-hc-size=" in page or "data-hc-keep=" in page else ""))

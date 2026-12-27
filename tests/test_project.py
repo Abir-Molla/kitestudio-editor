@@ -163,6 +163,15 @@ class Project(unittest.TestCase):
             {p["name"]: p["gaps"] for p in server.projects()["projects"]}, {"my-motion": 0, "latin": 2, "no-quotes": 2}
         )
 
+    def test_a_script_without_a_last_semicolon(self):
+        """what is added behind the script of a scene must not become a call of its last value"""
+        page = '<div><p>A</p></div>'
+        js = project.mt.put_moves(page, "const tl = {}\nwindow.tl = tl", {0: {"dx": 0, "dy": 0, "s": 1.5}})[1]
+        self.assertIn(project.mt.KEEP, js)
+        subprocess.run(
+            ["node", "-e", "const window={},document={querySelectorAll:()=>[]};" + js], capture_output=True, check=True
+        )
+
     def test_a_voice(self):
         """the voice in phrases, each with its caption; one moved with its caption, one turned off; the captions of the finished file"""
         P = R / "a-voice"
