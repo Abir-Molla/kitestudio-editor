@@ -142,7 +142,7 @@ Click **Sound** to add a sound from the project. KiteStudio has no sounds of its
 
 ## Notes
 
-Write a note on the right, and it stays at that second. Good for "change this later" or for a second person. You can copy a note, for example to send it to somebody, or remove it.
+Write a note on the right, and it stays at that second. It gets a small flag in the timeline: click the flag, and the same note turns blue in the list on the right. Good for "change this later" or for a second person. You can copy a note, for example to send it to somebody, or remove it.
 
 ## Undo and versions
 

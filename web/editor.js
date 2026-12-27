@@ -107,6 +107,7 @@ const E = {
   prob: {},
   clip: null,
   draft: "",
+  note: null, // the note he went to: marked in the list and on the timeline while the playhead stands there
   nold: false,
   right: null,
 };
@@ -696,6 +697,7 @@ function paint() {
     sync();
   }
   paintScrub(g);
+  if (E.note) markNote();
   const rt = $("#rvt");
   if (rt) {
     rt.textContent = fmt(g);
@@ -965,6 +967,7 @@ function drawLanes() {
     `<div class="snapl" id="snapl" hidden></div><div class="play" id="play" style="left:${pc(E.g)}"></div>`;
   const o = PL ? PL.outTotal() : TL;
   $("#len").textContent = TL - o > 0.05 ? `After your cuts: ${fmt(o)}` : "";
+  markNote();
 }
 function drawLines() {
   $$("[data-e=left]").forEach((b) => b.setAttribute("aria-selected", b.dataset.v === E.left));
@@ -1059,7 +1062,7 @@ const noteBox = () =>
   `<form class="nbox" id="nbox" data-f="note"><div class="row"><label class="grow" for="rvn">Leave a note at <span class="num" id="rvt">${fmt(gt())}</span></label></div><textarea class="fld" id="rvn" rows="2" maxlength="1500" required placeholder="What should change here?">${esc(E.draft)}</textarea><button class="btn" title="${keyed("Add note (⌘ Enter)")}">Add note</button></form>`;
 /* the list */
 const noteRow = (n, tag) =>
-  `<div class="li"><button class="btn s num" data-e="ngo" data-v="${n.id}" aria-label="Go to ${fmt(n.g)}">${fmt(n.g)}</button><div class="grow"><p style="overflow-wrap:anywhere">${esc(n.text)}</p><p class="sm dim clip1">${esc(n.line || lineText(n.g))}</p><div class="row" style="margin:4px 0 0 -8px"><button class="btn s quiet" data-e="nc1" data-v="${n.id}" aria-label="Copy the note at ${fmt(n.g)}">Copy</button><button class="btn s quiet" data-e="ndel" data-v="${n.id}" aria-label="Remove the note at ${fmt(n.g)}">Remove</button>${tag && n.st !== "new" ? `<span class="tag">Copied</span>` : ""}</div></div></div>`;
+  `<div class="li" data-n="${n.id}"><button class="btn s num" data-e="ngo" data-v="${n.id}" aria-label="Go to ${fmt(n.g)}">${fmt(n.g)}</button><div class="grow"><p style="overflow-wrap:anywhere">${esc(n.text)}</p><p class="sm dim clip1">${esc(n.line || lineText(n.g))}</p><div class="row" style="margin:4px 0 0 -8px"><button class="btn s quiet" data-e="nc1" data-v="${n.id}" aria-label="Copy the note at ${fmt(n.g)}">Copy</button><button class="btn s quiet" data-e="ndel" data-v="${n.id}" aria-label="Remove the note at ${fmt(n.g)}">Remove</button>${tag && n.st !== "new" ? `<span class="tag">Copied</span>` : ""}</div></div></div>`;
 /* what was copied already is folded away under one line */
 const noteList = (l = E.notes) => {
   const ns = [...l].sort((a, b) => a.g - b.g),
@@ -1074,6 +1077,15 @@ function drawNotes() {
   if (!o) return;
   const x = E.view === "edit" && cur();
   o.innerHTML = x ? noteList(E.notes.filter((n) => Math.abs(n.g - gt()) < 1.5)) : noteList();
+  markNote();
+}
+/* the flag he clicked and its note in the list look the same, so he sees which note it is; it ends when the playhead leaves the note */
+function markNote() {
+  const n = E.note && E.notes.find((n) => n.id === E.note);
+  if (!n || E.playing || Math.abs(n.g - gt()) > 0.1) E.note = null;
+  const mark = (o, on) => (on ? o.setAttribute("aria-current", "true") : o.removeAttribute("aria-current"));
+  $$("#nts .li").forEach((o) => mark(o, o.dataset.n === E.note));
+  $$("#lanes .nt").forEach((o) => mark(o, E.note && o.dataset.v.split(" ").includes(E.note)));
 }
 function drawReview(o) {
   const n = countEdits(),
@@ -2081,14 +2093,17 @@ const EA = {
     if (E.view === "edit" && E.sel) select(null);
     const l = v.split(" ").map((i) => E.notes.find((n) => n.id === i)),
       n = l.find((n) => l.length > 1 && n.g > gt() + 0.04) || l[0];
+    if (E.view === "edit" && SZ.noR) EA.pane("R");
     if (n.st !== "new" && !E.nold) {
       E.nold = true;
       drawNotes();
     }
     seekG(n.g);
+    E.note = n.id;
+    markNote();
     if (E.view === "edit") {
       showPlay();
-      $(`#insp [data-e=ngo][data-v="${n.id}"]`)?.closest(".li").scrollIntoView({ block: "nearest" });
+      $(`#nts [data-n="${n.id}"]`)?.scrollIntoView({ block: "nearest" });
     }
   },
   place: async (v) => {

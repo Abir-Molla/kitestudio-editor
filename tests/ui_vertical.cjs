@@ -313,6 +313,56 @@ const ok = (name, c, more = "") => {
       await p.mouse.click(fx, fy);
       await wait(120);
       ok("a click on the flag still goes to the note", near(await head(), 2, 0.05), await head());
+      /* the note of the flag is marked in the list, and only that one */
+      const add = async (g, t) => {
+          await go(g);
+          await p.locator("#rvn").fill(t);
+          await p.locator("#insp").getByText("Add note", { exact: true }).click();
+          await wait(300);
+        },
+        on = () =>
+          ev(() => ({
+            row: [...document.querySelectorAll("#nts .li[aria-current]")].map((o) => o.querySelector("p").textContent),
+            flag: [...document.querySelectorAll("#lanes .nt[aria-current]")].map((o) => o.title),
+          })),
+        hit = async (i) => {
+          const r = await ev((i) => {
+            const r = document.querySelectorAll("#lanes .nt")[i].getBoundingClientRect();
+            return [r.x, r.y, r.width, r.height];
+          }, i);
+          await p.mouse.click(...mid(r));
+          await wait(150);
+        };
+      let m = await on();
+      ok("the clicked note is marked in the list", m.row.join() === "Make this bigger" && m.flag.length === 1, m);
+      await add(5, "Second note");
+      ok("the mark ends when the playhead leaves", !(await on()).row.length, await on());
+      await hit(1);
+      m = await on();
+      ok("another flag marks its own note", m.row.join() === "Second note" && m.flag.length === 1 && /Second note/.test(m.flag[0]), m);
+      await pic("note-marked");
+      await add(5.02, "Third note");
+      await go(0.5);
+      await hit(1);
+      m = await on();
+      await go(5);
+      await hit(1);
+      ok("a flag with two notes marks one of them", m.row.join() === "Second note" && (await on()).row.length === 1, [m, await on()]);
+      await ev(() => EA.pane("R"));
+      await hit(0);
+      m = await on();
+      ok(
+        "the hidden panel opens for the note",
+        m.row.join() === "Make this bigger" && (await p.locator("#nts .li[aria-current]").isVisible()),
+        m,
+      );
+      await go(3);
+      m = await on();
+      ok("and away from it nothing is marked", !m.row.length && !m.flag.length, m);
+      for (const t of ["Second note", "Third note"]) {
+        await p.locator("#nts .li", { hasText: t }).locator("[data-e=ndel]").click();
+        await wait(300);
+      }
     }
     await p.locator("#insp [data-e=ndel]").first().click();
     await wait(400);
