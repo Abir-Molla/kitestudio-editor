@@ -816,7 +816,10 @@ def added(E, M, P, out):
     ]
     zooms = [{k: x[k] for k in ("a", "b", "rect")} for x in E.items if x["type"] == "zoom"]
     snd = []
-    for n, x in enumerate((x for x in E.items if x["type"] == "sound")):
+    # one that starts inside a cut is silent, as in web/engine.js soundsOf
+    for n, x in enumerate(
+        (x for x in E.items if x["type"] == "sound" and not any(a <= x["a"] < b for a, b in E.cuts))
+    ):
         r = f"assets/sfx/{x['snd']}.wav"
         b = min([x["b"]] + [c for c, _ in E.cuts if c > x["a"]])
         snd.append(

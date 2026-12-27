@@ -192,6 +192,17 @@ class Project(unittest.TestCase):
         vol = lambda f: re.findall(r'data-volume="([^"]*)"', (T / f"out/compositions/{f}.html").read_text())
         self.assertEqual((vol("a"), vol("b")), (["1"], ["0"]))
 
+    def test_a_sound_that_starts_in_a_cut(self):
+        """silent in the render, as in the preview; one that starts where the cut ends is heard"""
+        x = lambda i, t, a, b, **k: {"id": i, "type": t, "src": "user", "a": a, "b": b, **k}
+        s = lambda i, a: x(i, "sound", a, a + .1, snd="pop", vol=.5)
+        self.send([x("e-1", "cut", 2, 3), s("e-2", 1), s("e-3", 2), s("e-4", 2.95), s("e-5", 3)])
+        project.bake(self.P, json.loads((self.P / "edits.json").read_text()), T / "out")
+        self.assertEqual(
+            re.findall(r'<audio id="eds\d+"[^>]*data-start="([^"]*)"', (T / "out/index.html").read_text()),
+            ["1.000", "3.000"]
+        )
+
     def test_a_voice(self):
         """the voice in phrases, each with its caption; one moved with its caption, one turned off; the captions of the finished file"""
         P = R / "a-voice"
