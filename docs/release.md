@@ -1,13 +1,14 @@
-**Two fixes for what you see while you edit and in the finished video.**
+**Your notes are easier to work with in the timeline.**
+
+## New
+
+- **Click a note in the timeline and you see which one it is.** Its flag and the same note in the list on the right both turn blue. A long list scrolls to it, and the right panel opens if you had hidden it
 
 ## Fixed
 
-- **Words you change by hand stay changed in the finished video.** In projects where the words come from a HyperFrames variable, the render could put the old words back
-- **Scenes change over the way they should.** In some projects a scene hid the one below it in the preview while the two changed over
+- **You can drag the playhead away from a note.** When it stood under the flag of a note, the flag was in the way
 
-If you changed words in a project like that, render it once more with this version. Your edits are still there.
-
-New since 0.3.3, which brought full screen and playback speed to the Render page.
+New since 0.3.4, which fixed changed words and scene changes in the finished video.
 
 ## Install or update on Windows
 
