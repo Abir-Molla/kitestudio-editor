@@ -92,6 +92,13 @@ def maybe():
 # ---- edits
 
 
+def review(P):
+    try:
+        return J(P / "review.json", {}) or {}
+    except ValueError:
+        raise Bad(409, "review.json is damaged. Nothing was written over it.")
+
+
 def rev(P):
     f = P / "edits.json"
     return edits.code(system.text(f)) if f.exists() else "none"
@@ -632,7 +639,10 @@ class H(BaseHTTPRequestHandler):
             if len(q) == 3:
                 f = project.finished(P)
                 secs = length(f)
-                r = J(P / "review.json", {}) or {}
+                try:
+                    r = review(P)
+                except Bad:
+                    r = {}
                 d = {
                     "name": P.name, "job": j, "notes": r.get("notes", []), "final": r.get("final", False),
                     "rendered": J(CACHE / P.name / "rendered.json"),
@@ -742,7 +752,7 @@ class H(BaseHTTPRequestHandler):
             ):
                 raise Bad(400, "The notes could not be read")
             with LOCK:
-                r = J(P / "review.json", {}) or {}
+                r = review(P)
                 if "was" in b and b["was"] != r.get("notes", []):
                     raise Bad(409, "The notes were changed in another window", notes=r.get("notes", []))
                 r["notes"] = [{k: x[k] for k in ("id", "g", "text", "st", "line", "part") if k in x} for x in ns]
@@ -750,7 +760,7 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, {"notes": r["notes"]})
         if a == "final":
             with LOCK:
-                r = J(P / "review.json", {}) or {}
+                r = review(P)
                 r["final"] = bool(b.get("final"))
                 save(P / "review.json", r)
             return self.send(200, {"final": r["final"]})
