@@ -429,11 +429,15 @@ GAPS = {}
 def gaps(P):
     """for the list: 1 = files are missing, 2 = the app cannot open it. Read again only when the project changed"""
     A = P / "assets"
-    k = (key(P), A.stat().st_mtime if A.is_dir() else 0)
+    try:
+        k = (key(P), A.stat().st_mtime if A.is_dir() else 0)
+    except (OSError, ValueError):
+        # its index.html is not UTF-8, or cannot be read at all
+        return 2
     if GAPS.get(P, (0,))[0] != k:
         try:
             g = 1 if missing(P) else 0
-        except (No, OSError, UnicodeDecodeError):
+        except (No, OSError, ValueError, KeyError):
             g = 2
         GAPS[P] = (k, g)
     return GAPS[P][1]
@@ -754,9 +758,14 @@ def bake(P, data, out):
             new = f"{num(a.get('data-volume'), 1.0) * v:.4g}"
             t = m[0]
             return re.sub(r"""(\bdata-volume\s*=\s*)(["']).*?\2""", lambda q: f'{q[1]}"{new}"', t, count=1) if "data-volume" in a else re.sub(r"^<audio", f'<audio data-volume="{new}"', t, flags=re.I)
-        for f in dict.fromkeys(["index.html", *[s["file"] for s in M["scenes"][1:]]]):
+        done = set()
+        # a file that is used twice is counted twice, as model() does, but written once
+        for f in ["index.html", *[s["file"] for s in M["scenes"][1:]]]:
             g = out / f
-            g.write_text(AUDIO.sub(one, g.read_text()))
+            new = AUDIO.sub(one, g.read_text())
+            if f not in done:
+                g.write_text(new)
+            done.add(f)
     added(E, M, P, out)
     return E
 
@@ -807,7 +816,10 @@ def added(E, M, P, out):
     ]
     zooms = [{k: x[k] for k in ("a", "b", "rect")} for x in E.items if x["type"] == "zoom"]
     snd = []
-    for n, x in enumerate((x for x in E.items if x["type"] == "sound")):
+    # one that starts inside a cut is silent, as in web/engine.js soundsOf
+    for n, x in enumerate(
+        (x for x in E.items if x["type"] == "sound" and not any(a <= x["a"] < b for a, b in E.cuts))
+    ):
         r = f"assets/sfx/{x['snd']}.wav"
         b = min([x["b"]] + [c for c, _ in E.cuts if c > x["a"]])
         snd.append(

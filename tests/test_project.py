@@ -150,6 +150,59 @@ class Project(unittest.TestCase):
         self.assertTrue((T / "out" / project.FONTS / "Inter-900.woff2").is_file())
         self.assertEqual({f: self.was()[f] for f in a}, a)
 
+    def test_a_project_that_cannot_be_read_stays_alone(self):
+        """it says so on its own row, and the other projects are still on the list"""
+        page = (self.P / "index.html").read_text()
+        for name, b in (
+            ("latin", page.replace("Hello", "Caf\xe9").encode("latin-1")),
+            ("no-quotes", re.sub(r'data-composition-id="([^"]*)"', r"data-composition-id=\1", page).encode())
+        ):
+            (R / name).mkdir()
+            (R / name / "index.html").write_bytes(b)
+        self.assertEqual(
+            {p["name"]: p["gaps"] for p in server.projects()["projects"]}, {"my-motion": 0, "latin": 2, "no-quotes": 2}
+        )
+
+    def test_a_script_without_a_last_semicolon(self):
+        """what is added behind the script of a scene must not become a call of its last value"""
+        page = '<div><p>A</p></div>'
+        js = project.mt.put_moves(page, "const tl = {}\nwindow.tl = tl", {0: {"dx": 0, "dy": 0, "s": 1.5}})[1]
+        self.assertIn(project.mt.KEEP, js)
+        subprocess.run(
+            ["node", "-e", "const window={},document={querySelectorAll:()=>[]};" + js], capture_output=True, check=True
+        )
+
+    def test_the_volume_of_a_sound_after_a_repeated_scene(self):
+        """a.html twice, then b.html, all with the same sound: only the one that was turned off is off"""
+        P = R / "twice"
+        (P / "compositions").mkdir(parents=True)
+        host = lambda i, f, a: f'<div data-composition-id="{i}" data-composition-src="compositions/{f}.html" data-start="{a}" data-duration="2"></div>'
+        (P / "index.html").write_text(
+            '<html><head></head><body><div data-composition-id="main" data-width="1280" data-height="720" data-duration="6">'
+            + host("a1", "a", 0) + host("a2", "a", 2) + host("b", "b", 4) + "</div></body></html>"
+        )
+        for f in "ab":
+            (P / f"compositions/{f}.html").write_text(
+                f'<template><div data-composition-id="{f}"><audio src="assets/pop.wav" data-start="0" data-duration="1" data-volume="1"></audio></div></template>'
+            )
+        x = project.model(P, project.read(P))["xsound"]
+        self.assertEqual([q[1] for q in x], [0, 2, 4])
+        off = {"id": x[2][4], "was": x[2][5], "nth": [2, 3], "vol": 0}
+        project.bake(P, {**edits.none(P), "change": [off]}, T / "out")
+        vol = lambda f: re.findall(r'data-volume="([^"]*)"', (T / f"out/compositions/{f}.html").read_text())
+        self.assertEqual((vol("a"), vol("b")), (["1"], ["0"]))
+
+    def test_a_sound_that_starts_in_a_cut(self):
+        """silent in the render, as in the preview; one that starts where the cut ends is heard"""
+        x = lambda i, t, a, b, **k: {"id": i, "type": t, "src": "user", "a": a, "b": b, **k}
+        s = lambda i, a: x(i, "sound", a, a + .1, snd="pop", vol=.5)
+        self.send([x("e-1", "cut", 2, 3), s("e-2", 1), s("e-3", 2), s("e-4", 2.95), s("e-5", 3)])
+        project.bake(self.P, json.loads((self.P / "edits.json").read_text()), T / "out")
+        self.assertEqual(
+            re.findall(r'<audio id="eds\d+"[^>]*data-start="([^"]*)"', (T / "out/index.html").read_text()),
+            ["1.000", "3.000"]
+        )
+
     def test_a_voice(self):
         """the voice in phrases, each with its caption; one moved with its caption, one turned off; the captions of the finished file"""
         P = R / "a-voice"
