@@ -1,5 +1,5 @@
 """Reading a project, its edits, and the copy that is rendered. A small made-up project, no Chrome and no render."""
-import json, os, re, shutil, subprocess, sys, tempfile, unittest
+import http.client, json, os, re, shutil, subprocess, sys, tempfile, threading, unittest
 from pathlib import Path
 from unittest import mock
 T = Path(os.path.realpath(tempfile.mkdtemp(prefix="kitestudio-")))
@@ -443,6 +443,32 @@ class Project(unittest.TestCase):
         st = server.state(self.P)
         self.assertTrue(st["broken"])
         self.assertFalse(st["foreign"])
+
+    def test_damaged_notes(self):
+        srv = server.Srv(("127.0.0.1", 0), server.H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+
+        def ask(path="", data=None):
+            c = http.client.HTTPConnection("127.0.0.1", srv.server_port, timeout=20)
+            self.addCleanup(c.close)
+            h = {"Content-Type": "application/json"}
+            c.request("POST" if data else "GET", "/api/p/my-motion" + path, data and json.dumps(data), h)
+            r = c.getresponse()
+            return r.status, json.loads(r.read())
+
+        f = self.P / "review.json"
+        f.write_text("{")
+        code, d = ask()
+        self.assertEqual((code, d.get("notes"), d.get("final")), (200, [], False))
+        for path, data in (("/notes", {"notes": []}), ("/final", {"final": True})):
+            code, d = ask(path, data)
+            self.assertEqual(code, 409)
+            self.assertIn("damaged", d["error"])
+        self.assertEqual(f.read_text(), "{")
+        f.unlink()
+        self.assertEqual(ask("/final", {"final": True}), (200, {"final": True}))
 
     def test_edits_of_another_app_are_left_alone(self):
         f = self.P / "edits.json"
