@@ -429,11 +429,15 @@ GAPS = {}
 def gaps(P):
     """for the list: 1 = files are missing, 2 = the app cannot open it. Read again only when the project changed"""
     A = P / "assets"
-    k = (key(P), A.stat().st_mtime if A.is_dir() else 0)
+    try:
+        k = (key(P), A.stat().st_mtime if A.is_dir() else 0)
+    except (OSError, ValueError):
+        # its index.html is not UTF-8, or cannot be read at all
+        return 2
     if GAPS.get(P, (0,))[0] != k:
         try:
             g = 1 if missing(P) else 0
-        except (No, OSError, UnicodeDecodeError):
+        except (No, OSError, ValueError, KeyError):
             g = 2
         GAPS[P] = (k, g)
     return GAPS[P][1]

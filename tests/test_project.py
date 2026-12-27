@@ -150,6 +150,19 @@ class Project(unittest.TestCase):
         self.assertTrue((T / "out" / project.FONTS / "Inter-900.woff2").is_file())
         self.assertEqual({f: self.was()[f] for f in a}, a)
 
+    def test_a_project_that_cannot_be_read_stays_alone(self):
+        """it says so on its own row, and the other projects are still on the list"""
+        page = (self.P / "index.html").read_text()
+        for name, b in (
+            ("latin", page.replace("Hello", "Caf\xe9").encode("latin-1")),
+            ("no-quotes", re.sub(r'data-composition-id="([^"]*)"', r"data-composition-id=\1", page).encode())
+        ):
+            (R / name).mkdir()
+            (R / name / "index.html").write_bytes(b)
+        self.assertEqual(
+            {p["name"]: p["gaps"] for p in server.projects()["projects"]}, {"my-motion": 0, "latin": 2, "no-quotes": 2}
+        )
+
     def test_a_voice(self):
         """the voice in phrases, each with its caption; one moved with its caption, one turned off; the captions of the finished file"""
         P = R / "a-voice"
