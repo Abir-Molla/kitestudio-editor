@@ -1,14 +1,27 @@
-**Your notes are easier to work with in the timeline.**
+**Twelve bugs fixed, all of them found by people who use KiteStudio.**
 
-## New
+## Rendering
 
-- **Click a note in the timeline and you see which one it is.** Its flag and the same note in the list on the right both turn blue. A long list scrolls to it, and the right panel opens if you had hidden it
+- **Stop works until the end.** Near the end of a render it could be ignored, and the new file still took the place of the old one
+- **A new video is not "final" yet.** After a new render the mark of the old video stayed on
+- **A project that was changed is loaded again first.** A render could run to the end and then fail, because it still used the old length
+- **Closing the app always asks when a video is rendering.** With a slow or unreadable project in the list it could close without a word and end the render
+- **An added sound that starts inside a cut is silent**, as in the preview
+- **The volume goes to the right sound** when a scene is used twice. Both uses have one volume, and the app says so
+- **A box with a new size or colour no longer breaks a scene** whose script has no semicolon at its end
 
-## Fixed
+## Opening projects
 
-- **You can drag the playhead away from a note.** When it stood under the flag of a note, the flag was in the way
+- **One project that cannot be read no longer hides all the others**
+- **Damaged notes no longer stop a project from opening**, and nothing is written over them
+- **Scenes and sounds inside an HTML comment are left out**, as they should be
+- **Pictures, sounds and videos from a linked assets folder show in the preview**
 
-New since 0.3.4, which fixed changed words and scene changes in the finished video.
+## Editing
+
+- **"Cut whole sentences instead" works** when a cut only touches a sentence
+
+Thank you @Rownok-Shihab for twelve clear bug reports and four fixes, and @Rohit-girish-Belagali for the fix for damaged notes.
 
 ## Install or update on Windows
 
