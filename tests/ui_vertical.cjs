@@ -23,7 +23,8 @@ const ok = (name, c, more = "") => {
   },
   wait = (ms) => new Promise((r) => setTimeout(r, ms)),
   J = (f) => JSON.parse(fs.readFileSync(f)),
-  near = (a, b, d = 2) => Math.abs(a - b) <= d;
+  near = (a, b, d = 2) => Math.abs(a - b) <= d,
+  mid = (r) => [r[0] + r[2] / 2, r[1] + r[3] / 2];
 (async () => {
   const srv = serve(PORT, { bin: T + "/bin", folders: [T + "/root"], KITESTUDIO_HOME: T });
   for (let i = 0; i < 80; i++) {
@@ -282,6 +283,37 @@ const ok = (name, c, more = "") => {
       /Make this bigger/.test(await ev(() => navigator.clipboard.readText())),
       await ev(() => navigator.clipboard.readText()),
     );
+    /* the playhead stands under the flag of the note: it can be taken there and dragged away; a plain click still goes to the note */
+    {
+      const flag = async () =>
+          mid(
+            await ev(() => {
+              const r = document.querySelector(".lanes .nt").getBoundingClientRect();
+              return [r.x, r.y, r.width, r.height];
+            }),
+          ),
+        pps = await ev(() => document.querySelector("#lanes").getBoundingClientRect().width / TL),
+        head = () => ev(() => E.g);
+      await go(2);
+      let [fx, fy] = await flag();
+      await p.mouse.move(fx, fy);
+      await p.mouse.down();
+      await p.mouse.move(fx + 2, fy);
+      ok("a trembling hand does not move the playhead", near(await head(), 2, 0.001), await head());
+      await p.mouse.move(fx + pps / 2, fy, { steps: 5 });
+      await p.mouse.move(fx + pps, fy, { steps: 5 });
+      await wait(60);
+      ok("the playhead is dragged from a note", near(await head(), 3, 0.1), await head());
+      await p.mouse.move(fx + 6, fy, { steps: 6 });
+      await p.mouse.up();
+      await wait(120);
+      ok("let go on the flag, it stays there", near(await head(), 2 + 6 / pps, 0.03) && (await head()) > 2.01, await head());
+      await go(3);
+      [fx, fy] = await flag();
+      await p.mouse.click(fx, fy);
+      await wait(120);
+      ok("a click on the flag still goes to the note", near(await head(), 2, 0.05), await head());
+    }
     await p.locator("#insp [data-e=ndel]").first().click();
     await wait(400);
     ok("and removed", J(`${P}/review.json`).notes.length === 0);

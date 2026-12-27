@@ -1658,12 +1658,44 @@ function clickAt(sx, sy, id = PL.scenes.thingAt(sx, sy)) {
     });
 }
 
+/* the time under the mouse in the timeline */
+const tAt = (q) => {
+  const w = $("#lanes").getBoundingClientRect();
+  return clamp((q.clientX - w.left) / w.width, 0, 1) * TL;
+};
+/* the flag of a note lies over the ruler: a click goes to the note, a drag moves the playhead as it does beside the flag */
+function pressFlag(e) {
+  const mv = (q) => {
+      if (Math.abs(q.clientX - e.clientX) < 4) return;
+      end();
+      if (E.playing) setPlay(false);
+      drag(
+        q,
+        (m) => seek(tAt(m)),
+        () => {
+          /* the click that follows is the end of the drag, not a click on the flag */
+          const no = (c) => c.stopImmediatePropagation();
+          addEventListener("click", no, true);
+          setTimeout(() => removeEventListener("click", no, true));
+        },
+      );
+      seek(tAt(q));
+    },
+    end = () => {
+      removeEventListener("pointermove", mv);
+      removeEventListener("pointerup", end);
+      removeEventListener("pointercancel", end);
+    };
+  addEventListener("pointermove", mv);
+  addEventListener("pointerup", end);
+  addEventListener("pointercancel", end);
+}
 document.addEventListener("pointerdown", (e) => {
   if (!$("#ed") || E.view !== "edit" || !PL || e.button || E.conflict || e.target.closest(".split,.menu")) return;
   const L = $("#lanes"),
     ae = document.activeElement;
   let T = e.target;
-  if (T.closest(".nt")) return;
+  if (T.closest(".nt")) return pressFlag(e);
   if (ae?.dataset?.p && ae !== T) {
     ae.blur();
     if (!T.isConnected) T = document.elementFromPoint(e.clientX, e.clientY) || document.body;
@@ -1736,11 +1768,7 @@ document.addEventListener("pointerdown", (e) => {
     });
   }
   if (L && L.contains(T)) {
-    const tAt = (q) => {
-        const w = L.getBoundingClientRect();
-        return clamp((q.clientX - w.left) / w.width, 0, 1) * TL;
-      },
-      c = T.closest(".cl");
+    const c = T.closest(".cl");
     if (c) {
       const x = byId(c.dataset.id);
       if (E.lock[laneOf(x.type)]) return;
