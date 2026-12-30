@@ -477,6 +477,59 @@ const files = (d) =>
           t = await q.text();
         ok("no render with a hole in it", q.status === 409 && /beep\.wav/.test(t), q.status + t);
       }
+      /* the app closes after one save, before the next one reaches the file */
+      {
+        const added = () => J(`${T}/root/tall/edits.json`).add.map((x) => x.type).join();
+        await ev(async () => {
+          add("box");
+          const first = saveNow();
+          add("arrow");
+          await first;
+          dirty = false; // skip the last save on unload
+        });
+        ok("only the first edit reached the file", added() === "box", added());
+        await open("tall");
+        await saved();
+        ok("the edit made during the save comes back", added() === "box,arrow", added());
+        ok("nothing left to recover", await ev(() => !localStorage.getItem("kitestudio-unsaved-" + N)));
+        const kept = await ev(async () => {
+          const k = "kitestudio-unsaved-" + N,
+            other = JSON.stringify({ rev: E.rev, key: M.key[0], items: E.items, drop: [] });
+          add("blur");
+          const save = saveNow();
+          localStorage.setItem(k, other);
+          await save;
+          const same = localStorage.getItem(k) === other;
+          localStorage.removeItem(k);
+          return same;
+        });
+        ok("a save leaves another window's backup alone", kept);
+        /* Only the first of three edits fits in the browser. The first two reach the file. */
+        const id = await ev(async () => {
+          add("box");
+          const k = "kitestudio-unsaved-" + N,
+            limit = localStorage.getItem(k).length,
+            set = Storage.prototype.setItem;
+          try {
+            Storage.prototype.setItem = function (key, value) {
+              if (key === k && value.length > limit) throw new DOMException("Full", "QuotaExceededError");
+              return set.call(this, key, value);
+            };
+            add("arrow");
+            const id = E.sel,
+              first = saveNow();
+            add("blur");
+            await first;
+            dirty = false;
+            return id;
+          } finally {
+            Storage.prototype.setItem = set;
+          }
+        });
+        await open("tall");
+        await saved();
+        ok("an older backup cannot roll back the saved arrow", await ev((id) => byId(id)?.type === "arrow", id));
+      }
       /* one it cannot open says why */
       await goto("#/p/module/edit");
       await p

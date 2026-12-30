@@ -258,6 +258,8 @@ const byId = (id) => E.items.find((x) => x.id === id) || partOf(id),
 /* ---- saving: half a second after each change, one request at a time ---- */
 let saveT,
   saving = null,
+  backup = "",
+  backedUp = false,
   dirty = false,
   drop = [];
 const NEED = [
@@ -287,14 +289,35 @@ const NEED = [
   ],
   sig = (x) => JSON.stringify(NEED.map((k) => x[k]));
 const probOf = (x) => (E.prob[x.id] && E.prob[x.id].sig === sig(x) ? E.prob[x.id].why : null);
+function writeBackup(b) {
+  const data = JSON.stringify(b);
+  localStorage.setItem("kitestudio-unsaved-" + N, data);
+  backup = data;
+}
 function queueSave() {
   dirty = true;
+  backedUp = false;
   try {
-    localStorage.setItem("kitestudio-unsaved-" + N, JSON.stringify({ rev: E.rev, key: M.key[0], items: E.items, drop }));
+    writeBackup({ rev: E.rev, key: M.key[0], items: E.items, drop });
+    backedUp = true;
   } catch (e) {}
   E.sv = "Saving";
   clearTimeout(saveT);
   saveT = setTimeout(saveNow, 500);
+}
+function updateBackup() {
+  try {
+    const k = "kitestudio-unsaved-" + N;
+    if (localStorage.getItem(k) !== backup) return; // another window wrote its own
+    /* If storage filled up, our old copy must never take the place of the edits just saved. */
+    if (dirty && backedUp) {
+      /* The next edit was made before this save came back. It belongs to the new revision. */
+      writeBackup({ ...JSON.parse(backup), rev: E.rev, drop });
+    } else {
+      localStorage.removeItem(k);
+      backup = "";
+    }
+  } catch (e) {}
 }
 async function saveNow() {
   if (saving) return saving;
@@ -312,10 +335,8 @@ async function saveNow() {
       drop = drop.filter((d) => !drops.includes(d));
       const was = JSON.parse(sent);
       E.prob = Object.fromEntries(was.filter((x) => r.problems[x.id]).map((x) => [x.id, { sig: sig(x), why: r.problems[x.id] }]));
-      if (!dirty) {
-        localStorage.removeItem("kitestudio-unsaved-" + p);
-        E.sv = "Saved " + new Date().toTimeString().slice(0, 5);
-      }
+      updateBackup();
+      if (!dirty) E.sv = "Saved " + new Date().toTimeString().slice(0, 5);
       sync();
       drawLanes();
       if (!typing()) drawInsp();
