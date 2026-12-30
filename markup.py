@@ -127,6 +127,11 @@ def look(m, shift):
         css.append(ink(m["ink"], m.get("grad")))
     if m.get("size"):
         css.append(f"font-size:{m['size']:g}px!important")
+    if m.get("under"):
+        css.append(
+            "text-decoration-line:underline!important;text-decoration-thickness:.09em!important;text-underline-offset:.16em!important"
+            + (f";text-decoration-color:{m['under']}!important" if isinstance(m["under"], str) else "")
+        )
     if m.get("hide"):
         css.append(HIDE)
     return (";".join(css), f'data-hc-size="{z:g}"' if z != 1 else "")
@@ -206,7 +211,7 @@ def put_moves(page, js, moves):
             go[i] = (p[0] + m["dx"], p[1] + m["dy"])
             d = does.setdefault(i, {})
             d.update(
-                {k: m[k] for k in (("s", "fill", "ink", "grad", "size", "hide") if i == at[n] else ("s", "hide")) if m.get(k)}
+                {k: m[k] for k in (("s", "fill", "ink", "grad", "size", "under", "hide") if i == at[n] else ("s", "hide")) if m.get(k)}
             )
     for i, d in go.items():
         out[i] = styled(out[i], *look(does[i], d))

@@ -242,7 +242,7 @@ function splitHere() {
     E.items.push(y);
   });
   select(y.id);
-  toast(`${KIND[x.type]} split at ${fmt(E.g)}`, "Undo", () => undo(-1));
+  toast(`${nameIt(x)} split at ${fmt(E.g)}`, "Undo", () => undo(-1));
 }
 function copyIt() {
   const x = cur();
@@ -256,7 +256,7 @@ function copyIt() {
   }
   if (!x || !hand(x)) return;
   E.clip = structuredClone(x);
-  toast(`${KIND[x.type]} copied`);
+  toast(`${nameIt(x)} copied`);
 }
 function pasteIt() {
   if (!E.clip) return;
@@ -313,6 +313,56 @@ document.addEventListener("fullscreenchange", () => {
   if (!document.fullscreenElement && $("#ed")?.classList.contains("big")) big(false);
 });
 /* ---- how fast the video is played here. Only for watching: nothing of it is saved or rendered. */
+/* ---- how loud it plays here: the preview, the sounds in the list and the finished video. Never saved in the project, never rendered. The volume is remembered here, "mute" is not */
+E.vol = 1;
+E.mute = false;
+try {
+  const v = parseFloat(localStorage.getItem("kitestudio-vol"));
+  if (v >= 0 && v <= 1) E.vol = v;
+} catch (e) {}
+const volNowOf = () => (E.mute ? 0 : E.vol),
+  volIc = () => ic(volNowOf() ? "spk" : "mute"),
+  volBox = () =>
+    `<span class="vol"><button class="btn ico quiet" data-mute aria-label="Mute" aria-pressed="${!volNowOf()}" title="Sound on or off, only for watching (Shift M)">${volIc()}</button><input type="range" id="pvol" min="0" max="100" value="${Math.round(volNowOf() * 100)}" aria-label="Volume" title="Volume, only for watching"></span>`;
+function setVol(v, mute = false) {
+  if (!(v > 0) && !mute) {
+    mute = true;
+    v = E.vol;
+  }
+  E.vol = clamp(v, 0.01, 1);
+  E.mute = mute;
+  const n = volNowOf();
+  try {
+    localStorage.setItem("kitestudio-vol", E.vol);
+  } catch (e) {}
+  if (PL) PL.vol = n;
+  if (heard) heard.volume = clamp((heard.own ?? 1) * n, 0, 1);
+  for (const q of $$("#fin")) {
+    q.muted = mute;
+    if (!mute && Math.abs(q.volume - n) > 0.001) q.volume = n;
+  }
+  const o = $("#pvol"),
+    b = $("[data-mute]");
+  if (o && document.activeElement !== o) o.value = Math.round(n * 100);
+  if (b) {
+    b.innerHTML = volIc();
+    b.setAttribute("aria-pressed", !n);
+    b.setAttribute("aria-label", n ? "Mute" : "Sound on");
+  }
+}
+const toggleMute = () => {
+  setVol(E.vol, !E.mute);
+  $("#pvol") && ($("#pvol").value = Math.round(volNowOf() * 100));
+};
+document.addEventListener("click", (e) => {
+  if (e.target.closest?.("[data-mute]")) toggleMute();
+});
+document.addEventListener("input", (e) => {
+  if (e.target.id === "pvol") setVol(+e.target.value / 100);
+});
+document.addEventListener("pointerup", () => {
+  if (document.activeElement?.id === "pvol") document.activeElement.blur();
+}); /* so the arrow keys go back to the picture */
 const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2],
   speedBox = () =>
     `<select class="fld pvz" id="pspeed" aria-label="Playback speed" title="Playback speed, only for watching (< >)"${(E.speed || 1) === 1 ? "" : " data-on"}>${SPEEDS.map((v) => `<option value="${v}"${v === (E.speed || 1) ? " selected" : ""}>${v}x</option>`).join("")}</select>`;
@@ -330,7 +380,8 @@ const stepSpeed = (d) => setSpeed(SPEEDS[clamp(SPEEDS.indexOf(E.speed || 1) + d,
 const KEYS = [
   ["Play or pause", "Space"],
   ["Watch slower or faster", "< >"],
-  ["One frame back or forward", "← →"],
+  ["Sound on or off", "⇧ M"],
+  ["One frame back or forward", "← →, or , ."],
   ["One second back or forward", "Shift ← →"],
   ["Previous or next edit", "↑ ↓"],
   ["Zoom the timeline", "− +"],
@@ -339,7 +390,8 @@ const KEYS = [
   ["Split the item", "⌘ B"],
   ["Move the selected voice by one frame", "⌥ ← →"],
   ["Select several boxes", "⇧ click, or drag"],
-  ["Move what is selected", "⌥ ← → ↑ ↓"],
+  ["Move what is selected on the picture", "← → ↑ ↓"],
+  ["Move it in bigger steps", "⇧ ← → ↑ ↓"],
   ["Hide what is selected", "Delete"],
   ["Copy, paste, duplicate", "⌘ C, ⌘ V, ⌘ D"],
   ["Delete", "Delete"],
@@ -347,6 +399,7 @@ const KEYS = [
   ["Snap on or off", "N"],
   ["Full screen", "F"],
   ["Zoom, box, arrow, blur", "Z B A R"],
+  ["Underline", "U"],
   ["Cover, text, cut", "V T C"],
   ["Add a sound effect", "E"],
   ["Leave a note", "M"],
@@ -490,7 +543,7 @@ document.addEventListener(
     const ty = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !["range", "checkbox"].includes(e.target.type);
     if (ty) return;
     const m = e.metaKey || e.ctrlKey,
-      k = e.key.toLowerCase(),
+      k = keyOf(e),
       use = (f) => {
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -508,8 +561,8 @@ document.addEventListener(
     }
     if (k === "escape" && d.classList.contains("big")) return use(() => big(false));
     if (!m && k === "f") return use(EA.big);
-    if (e.altKey && (k === "arrowup" || k === "arrowdown") && !rev() && (several() || cur()?.type === "pos"))
-      return use(() => push(0, k === "arrowup" ? -2 : 2));
+    if (!m && k.startsWith("arrow") && e.target.type !== "range" && moveKey(e, k)) return use(() => {});
+    if (!m && k === "m" && e.shiftKey) return use(toggleMute);
     if (!m && (k === "arrowup" || k === "arrowdown") && e.target.type !== "range") return use(() => jump(k === "arrowup" ? -1 : 1));
     if (!m && (k === "<" || k === ">")) return use(() => stepSpeed(k === ">" ? 1 : -1));
     if (rev()) return;

@@ -56,7 +56,7 @@
       drawKey = dk;
       own_ = Object.fromEntries(mine.map((x, n) => [x.id, "#ed" + n]));
       if (tl) tl.kill();
-      const out = mine.map((x, n) => E.draw(x, n));
+      const out = E.draws(mine, FW, FH);
       layer.innerHTML = out.map((o) => o[0]).join("");
       tl = window.gsap.timeline({ paused: true });
       new Function("tl_screen", out.flatMap((o) => o[1]).join("\n"))(tl);
@@ -217,6 +217,13 @@
     },
     get playing() {
       return playing;
+    },
+    /* how loud it plays here, only for watching */
+    get vol() {
+      return SND.vol;
+    },
+    set vol(v) {
+      SND.vol = v;
     },
     /* only for watching: the clock, the videos and the sound go this much faster, the video itself stays the same */
     get speed() {

@@ -9,7 +9,7 @@ and the render both read it through this file. No edits.json = no change.
              stext/<scene>/<n>   other words for the n-th text of that scene
              pos/<scene>/<n>     the n-th thing in it, moved by dx, dy pixels (with the ends of the lines and the dots that go
                                  along), "s" times as big, in another colour ("fill" behind it, "ink" for its words), with its
-                                 words in another font size ("size", in pixels), hidden, or copied ("copies": each with a
+                                 words in another font size ("size", in pixels) or underlined ("under"), hidden, or copied ("copies": each with a
                                  place, size, colours and words of its own)
              loud/<file>/<n>     how loud a sound is, 1 = as it was made, 0 = off
              say/voice/<n>       a phrase of the voice, "by" seconds later
@@ -22,9 +22,9 @@ import system
 FOOT = ("blur", "cover", "cut", "sound")
 TYPES = ("zoom", "box", "arrow", "text", *FOOT)
 PROPS = {
-    "zoom": ("rect",), "box": ("rect", "look", "dim"), "arrow": ("pts",), "text": ("x", "y", "text", "look", "size"),
+    "zoom": ("rect",), "box": ("rect", "look", "dim"), "arrow": ("pts",), "text": ("x", "y", "text", "look", "size", "under"),
     "blur": ("rect", "strength"), "cover": ("rect", "color"), "cut": (), "sound": ("snd", "vol"), "stext": ("text",),
-    "pos": ("dx", "dy", "s", "fill", "ink", "grad", "size", "hide", "ends", "dots", "with", "copies"), "loud": ("vol",),
+    "pos": ("dx", "dy", "s", "fill", "ink", "grad", "size", "under", "hide", "ends", "dots", "with", "copies"), "loud": ("vol",),
     "say": ("by",)
 }
 # what the project itself has: changed, never added or removed
@@ -214,13 +214,16 @@ class Edits:
         return round(t - sum((min(t, b) - a for a, b in self.cuts if t > a)), 3) if self.cuts else t
 CSS = """.eb{position:absolute;opacity:0;z-index:3;border:3.6px solid #1E6BFF;border-radius:12px;pointer-events:none;box-shadow:0 0 0 4000px rgba(11,31,58,.14),0 0 22px 4px rgba(30,107,255,.45),inset 0 0 12px rgba(30,107,255,.18)}
 .eb.circle{border-radius:50%}.eb.plain{box-shadow:0 0 22px 4px rgba(30,107,255,.45),inset 0 0 12px rgba(30,107,255,.18)}
+.edm{position:absolute;left:0;top:0;z-index:3;pointer-events:none}
+.eul{position:absolute;opacity:0;z-index:4;background:#1E6BFF;border-radius:99px;transform-origin:0 50%;pointer-events:none}
 .ebl{position:absolute;opacity:0;z-index:2;border-radius:12px;background:rgba(255,255,255,.10);box-shadow:inset 0 0 0 1px rgba(255,255,255,.28)}
 .eco{position:absolute;opacity:0;z-index:2;border-radius:4px}
 .ear{position:absolute;left:0;top:0;width:1920px;height:1080px;opacity:0;z-index:4;overflow:visible;pointer-events:none}
 .ear path{fill:none;stroke-linecap:round;stroke-linejoin:round}.ear .w{stroke:#fff;stroke-width:20}.ear .c{stroke:#1E6BFF;stroke-width:12}
 .etx{position:absolute;opacity:0;z-index:5;white-space:nowrap;font-family:'Inter';font-weight:900;color:#fff;font-size:44px;line-height:1.1;background:#0B1F3A;padding:16px 28px;border-radius:16px;box-shadow:0 18px 40px rgba(6,20,42,.35)}
 .etx.key{background:#1E6BFF;padding:14px 26px;border-radius:14px}.etx.tick{background:#0E8F54;padding:16px 30px}
-.etx.third{padding:20px 36px 20px 28px;border-radius:18px;font-size:38px}"""
+.etx.third{padding:20px 36px 20px 28px;border-radius:18px;font-size:38px}
+.etx.un{text-decoration-line:underline;text-decoration-thickness:.09em;text-underline-offset:.16em}"""
 
 
 def arrow_paths(pts):
@@ -252,6 +255,15 @@ def draw(x, n):
     tw = "tl_screen"
     pos = "" if "rect" not in x else "left:{:.1f}px;top:{:.1f}px;width:{:.1f}px;height:{:.1f}px".format(*x["rect"])
     off = f'{tw}.to("#{i}",{{opacity:0,duration:0.3,ease:"power1.in"}},{max(a + 0.4, b - 0.3):.3f});'
+    # an underline: it draws itself from left to right
+    if x["type"] == "box" and x.get("look") == "line":
+        return (
+            f'<div class="eul" id="{i}" style="{pos}"></div>\n',
+            [
+                f'{tw}.set("#{i}",{{opacity:1}},{a:.3f}); {tw}.fromTo("#{i}",{{scaleX:0}},{{scaleX:1,duration:0.4,ease:"power3.out",immediateRender:false}},{a:.3f});',
+                off
+            ]
+        )
     if x["type"] == "box":
         cl = "eb" + (" circle" if x.get("look") == "circle" else "") + (" plain" if x.get("dim") is False else "")
         return (
@@ -288,8 +300,9 @@ def draw(x, n):
         k = x.get("look", "label")
         z = x.get("size") or 1
         big = text_size(k, z) if z != 1 else ""
+        un = " un" if x.get("under") else ""
         return (
-            f'<div class="etx {k}" id="{i}" style="left:{x["x"]:.0f}px;top:{x["y"]:.0f}px{big}">{e(x["text"])}</div>\n',
+            f'<div class="etx {k}{un}" id="{i}" style="left:{x["x"]:.0f}px;top:{x["y"]:.0f}px{big}">{e(x["text"])}</div>\n',
             [
                 f'{tw}.fromTo("#{i}",{{opacity:0,y:16}},{{opacity:1,y:0,duration:0.35,ease:"power3.out",immediateRender:false}},{a:.3f});',
                 off
@@ -298,11 +311,70 @@ def draw(x, n):
     raise ValueError(x["type"])
 
 
+def dims(items, size=(1920, 1080)):
+    """Boxes that are on screen at the same moment. The shadow of each one would darken the others, so they share one dark layer with
+    a hole for every box. A box that is alone keeps its own shadow. items: what is drawn, in that order
+    -> (html, [gsap lines], numbers of the boxes that need no shadow). web/engine.js dims() is the same"""
+    W, H = size
+    tw = "tl_screen"
+    groups, end = [], 0
+    out, js, inn = "", [], set()
+    boxes = [(n, x) for n, x in enumerate(items) if x["type"] == "box" and x.get("look") != "line"]
+    for n, x in sorted(boxes, key=lambda q: q[1]["a"]):
+        if groups and x["a"] < end - .001:
+            groups[-1].append((n, x))
+            end = max(end, x["b"])
+        else:
+            groups.append([(n, x)])
+            end = x["b"]
+    fade = lambda i, a, b: [
+        f'{tw}.fromTo("#{i}",{{opacity:0}},{{opacity:1,duration:0.35,ease:"back.out(1.8)",immediateRender:false}},{a:.3f});',
+        f'{tw}.to("#{i}",{{opacity:0,duration:0.3,ease:"power1.in"}},{max(a + 0.4, b - 0.3):.3f});'
+    ]
+    for g in groups:
+        dark = []
+        for _, x in g:
+            if x.get("dim") is False:
+                continue
+            if dark and x["a"] < dark[-1][1] - .001:
+                dark[-1][1] = max(dark[-1][1], x["b"])
+            else:
+                dark.append([x["a"], x["b"]])
+        if len(g) < 2 or not dark:
+            continue
+        k = g[0][0]
+        holes = ""
+        for n, x in g:
+            rx, ry = (x["rect"][2] / 2, x["rect"][3] / 2) if x.get("look") == "circle" else (12, 12)
+            inn.add(n)
+            js += fade(f"edh{n}", x["a"], x["b"])
+            holes += '<rect id="edh{}" x="{:.1f}" y="{:.1f}" width="{:.1f}" height="{:.1f}" rx="{:.1f}" ry="{:.1f}" fill="#000" opacity="0"/>'.format(
+                n, *x["rect"], rx, ry
+            )
+        for j, (a, b) in enumerate(dark):
+            js += fade(f"edm{k}-{j}", a, b)
+        full = f'x="0" y="0" width="{W}" height="{H}"'
+        layers = "".join(
+            f'<rect id="edm{k}-{j}" {full} fill="#0B1F3A" fill-opacity=".14" opacity="0"/>' for j in range(len(dark))
+        )
+        out += (
+            f'<svg class="edm" width="{W}" height="{H}" viewBox="0 0 {W} {H}"><mask id="edm{k}" maskUnits="userSpaceOnUse" {full}>'
+            f'<rect {full} fill="#fff"/>{holes}</mask><g mask="url(#edm{k})">{layers}</g></svg>\n'
+        )
+    return out, js, inn
+
+
+def draws(items, size=(1920, 1080)):
+    """everything that was added, in this order -> [(html, [gsap lines])]"""
+    out, js, inn = dims(items, size)
+    return [(out, js)] * bool(out) + [draw({**x, "dim": False} if n in inn else x, n) for n, x in enumerate(items)]
+
+
 def touched(x):
     """was anything done to this thing at all"""
     return bool(
         x.get("dx") or x.get("dy") or (x.get("s") or 1) != 1
-        or any((x.get(k) for k in ("fill", "ink", "size", "hide", "copies")))
+        or any((x.get(k) for k in ("fill", "ink", "size", "under", "hide", "copies")))
     )
 
 

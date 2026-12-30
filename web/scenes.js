@@ -179,6 +179,10 @@ window.HCScenes = function (M) {
         m.fill ? `background:${m.fill}!important` : "",
         m.ink ? ink(m.ink, m.grad) : "",
         m.size ? `font-size:${+m.size}px!important` : "",
+        m.under
+          ? "text-decoration-line:underline!important;text-decoration-thickness:.09em!important;text-underline-offset:.16em!important" +
+            (m.under === true ? "" : `;text-decoration-color:${m.under}!important`)
+          : "",
         m.hide ? LOOK.hide : "",
       ]
         .filter(Boolean)
@@ -299,7 +303,7 @@ window.HCScenes = function (M) {
         if (e) {
           const g = go.get(e) || go.set(e, { d: [0, 0], m: {} }).get(e);
           g.d = [g.d[0] + x.dx, g.d[1] + x.dy];
-          for (const k of e === at(x) ? ["s", "fill", "ink", "grad", "size", "hide"] : ["s", "hide"]) if (x[k]) g.m[k] = x[k];
+          for (const k of e === at(x) ? ["s", "fill", "ink", "grad", "size", "under", "hide"] : ["s", "hide"]) if (x[k]) g.m[k] = x[k];
         }
     for (const [e, g] of go) look(e, g.m, ...g.d);
     copies(

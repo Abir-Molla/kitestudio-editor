@@ -48,6 +48,7 @@ const IC = {
   cut: '<circle cx="6" cy="6.500" r="2.500"/><circle cx="6" cy="17.500" r="2.500"/><path d="M8.200 8 20 17M8.200 16 20 7"/>',
   cap: '<rect x="3" y="5" width="18" height="14" rx="2.500"/><path d="M7 14.500h6M16 14.500h1M7 11h2M12 11h5"/>',
   wave: '<path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10v4"/>',
+  line: '<path d="M7 4v7a5 5 0 0 0 10 0V4M5 20h14"/>',
   load: '<path d="M12 3a9 9 0 1 0 9 9"/>',
   bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15zM10 20.500h4"/>',
   spk: '<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>',
@@ -76,6 +77,23 @@ const IC = {
   pR: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M15 5v14"/>',
   keys: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.1M11 10h.1M15 10h.1M8 14h8"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/>',
+};
+/* the letter of a key, also while the keyboard writes Bangla or another script: then the place of the key counts */
+const keyOf = (e) => {
+  if (e.key.length > 1 ? e.key !== "Process" && e.key !== "Dead" && e.key !== "Unidentified" : e.key < "\x7f") return e.key.toLowerCase();
+  const c = e.code || "",
+    s = e.shiftKey;
+  return /^Key[A-Z]$/.test(c)
+    ? c[3].toLowerCase()
+    : {
+        Comma: s ? "<" : ",",
+        Period: s ? ">" : ".",
+        Slash: s ? "?" : "/",
+        Equal: s ? "+" : "=",
+        Minus: s ? "_" : "-",
+        Backslash: "\\",
+        Space: " ",
+      }[c] || e.key.toLowerCase();
 };
 const ic = (n, c = "") => `<svg class="ic ${c}" viewBox="0 0 24 24" aria-hidden="true">${IC[n] || ""}</svg>`;
 /* the server on this computer. Throws {status, message, body} */

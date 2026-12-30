@@ -1,5 +1,5 @@
 """Reading a project, its edits, and the copy that is rendered. A small made-up project, no Chrome and no render."""
-import http.client, json, os, re, shutil, subprocess, sys, tempfile, threading, unittest
+import http.client, json, os, random, re, shutil, subprocess, sys, tempfile, threading, unittest
 from pathlib import Path
 from unittest import mock
 T = Path(os.path.realpath(tempfile.mkdtemp(prefix="kitestudio-")))
@@ -715,13 +715,42 @@ class Parity(unittest.TestCase):
                     {"type": "text", "x": 5, "y": 6, "text": "A", "look": k, "size": z}
                     for k in ("label", "key", "tick", "third") for z in (.5, .85, 1.25, 3)
                 ), {"type": "blur", "rect": [1, 2, 3, 4], "strength": 9},
-                {"type": "cover", "rect": [1, 2, 3, 4], "color": "#112233"}
+                {"type": "cover", "rect": [1, 2, 3, 4], "color": "#112233"},
+                {"type": "box", "rect": [1, 2, 300, 8], "look": "line"},
+                {"type": "text", "x": 5, "y": 6, "text": "A", "look": "label", "under": True}
             )
         ):
             self.assertEqual(
                 self.js("E.draw(a[0],a[1])", {**x, "a": 1, "b": 3}, n)[0].strip(),
                 edits.draw({**x, "a": 1, "b": 3}, n)[0].strip()
             )
+
+    def test_boxes_together(self):
+        """boxes at the same moment share one dark layer, and the preview draws the very same one"""
+        box = lambda a, b, **k: {"type": "box", "rect": [a * 10, 20, 100, 50.5], "a": a, "b": b, **k}
+        r = random.Random(4)
+        some = [
+            [box(1, 3)], [box(1, 3), box(2, 4)], [box(1, 3), box(3, 4)], [box(1, 3, dim=False), box(2, 4, dim=False)],
+            [box(1, 3), box(2, 4, look="circle"), box(2, 4, look="line"), box(3.5, 6, dim=False), box(8, 9)],
+            *(
+                sorted(
+                    (
+                        box(a, round(a + r.uniform(.2, 3), 3), look=r.choice(["box", "circle", "line"]), dim=r.choice([True, False]))
+                        for a in (round(r.uniform(0, 9), 3) for _ in range(r.randint(2, 9)))
+                    ),
+                    key=lambda x: x["a"]
+                )
+                for _ in range(30)
+            )
+        ]
+        for q in some:
+            self.assertEqual(
+                self.js("E.draws(...a)", q, 1080, 1920), [[h, js] for h, js in edits.draws(q, (1080, 1920))]
+            )
+        draw = lambda q: "".join(h for h, _ in edits.draws(q))
+        self.assertNotIn("edm", draw(some[0]) + draw(some[2]) + draw(some[3]))
+        two = draw(some[1])
+        self.assertEqual((two.count('class="edm"'), two.count('id="edh'), two.count("eb plain")), (1, 2, 2))
 
 
 class App(unittest.TestCase):

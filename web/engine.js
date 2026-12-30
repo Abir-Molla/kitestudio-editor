@@ -72,6 +72,14 @@
       ? `left:${fx(x.rect[0], 1)}px;top:${fx(x.rect[1], 1)}px;width:${fx(x.rect[2], 1)}px;height:${fx(x.rect[3], 1)}px`
       : "";
     const off = `${tw}.to("#${i}",{opacity:0,duration:0.3,ease:"power1.in"},${f3(Math.max(a + 0.4, b - 0.3))});`;
+    if (x.type === "box" && x.look === "line")
+      return [
+        `<div class="eul" id="${i}" style="${pos}"></div>\n`,
+        [
+          `${tw}.set("#${i}",{opacity:1},${f3(a)}); ${tw}.fromTo("#${i}",{scaleX:0},{scaleX:1,duration:0.4,ease:"power3.out",immediateRender:false},${f3(a)});`,
+          off,
+        ],
+      ];
     if (x.type === "box")
       return [
         `<div class="eb${x.look === "circle" ? " circle" : ""}${x.dim === false ? " plain" : ""}" id="${i}" style="${pos}"></div>\n`,
@@ -112,11 +120,67 @@
       const k = x.look || "label",
         z = x.size || 1;
       return [
-        `<div class="etx ${k}" id="${i}" style="left:${fx(x.x, 0)}px;top:${fx(x.y, 0)}px${z !== 1 ? textSize(k, z) : ""}">${esc(x.text)}</div>\n`,
+        `<div class="etx ${k}${x.under ? " un" : ""}" id="${i}" style="left:${fx(x.x, 0)}px;top:${fx(x.y, 0)}px${z !== 1 ? textSize(k, z) : ""}">${esc(x.text)}</div>\n`,
         [`${tw}.fromTo("#${i}",{opacity:0,y:16},{opacity:1,y:0,duration:0.35,ease:"power3.out",immediateRender:false},${f3(a)});`, off],
       ];
     }
     throw new Error(x.type);
+  }
+  /* boxes that are on screen at the same moment share one dark layer with a hole for each, so all of them stay clear (edits.py dims) */
+  function dims(items, W = 1920, H = 1080) {
+    const tw = "tl_screen",
+      n1 = (v) => fx(v, 1),
+      n3 = (v) => fx(v, 3),
+      inn = new Set(),
+      js = [],
+      G = [];
+    let end = 0,
+      h = "";
+    for (const [n, x] of [...items.entries()].filter((q) => q[1].type === "box" && q[1].look !== "line").sort((p, q) => p[1].a - q[1].a)) {
+      if (G.length && x.a < end - 0.001) {
+        G[G.length - 1].push([n, x]);
+        end = Math.max(end, x.b);
+      } else {
+        G.push([[n, x]]);
+        end = x.b;
+      }
+    }
+    const fade = (i, a, b) =>
+      js.push(
+        `${tw}.fromTo("#${i}",{opacity:0},{opacity:1,duration:0.35,ease:"back.out(1.8)",immediateRender:false},${n3(a)});`,
+        `${tw}.to("#${i}",{opacity:0,duration:0.3,ease:"power1.in"},${n3(Math.max(a + 0.4, b - 0.3))});`,
+      );
+    for (const g of G) {
+      const dark = [];
+      for (const [, x] of g) {
+        if (x.dim === false) continue;
+        const l = dark[dark.length - 1];
+        if (l && x.a < l[1] - 0.001) l[1] = Math.max(l[1], x.b);
+        else dark.push([x.a, x.b]);
+      }
+      if (g.length < 2 || !dark.length) continue;
+      const k = g[0][0],
+        full = `x="0" y="0" width="${W}" height="${H}"`;
+      let holes = "";
+      for (const [n, x] of g) {
+        const r = x.rect,
+          [rx, ry] = x.look === "circle" ? [r[2] / 2, r[3] / 2] : [12, 12];
+        inn.add(n);
+        fade("edh" + n, x.a, x.b);
+        holes += `<rect id="edh${n}" x="${n1(r[0])}" y="${n1(r[1])}" width="${n1(r[2])}" height="${n1(r[3])}" rx="${n1(rx)}" ry="${n1(ry)}" fill="#000" opacity="0"/>`;
+      }
+      dark.forEach(([a, b], j) => fade(`edm${k}-${j}`, a, b));
+      h +=
+        `<svg class="edm" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><mask id="edm${k}" maskUnits="userSpaceOnUse" ${full}><rect ${full} fill="#fff"/>${holes}</mask><g mask="url(#edm${k})">` +
+        dark.map((_, j) => `<rect id="edm${k}-${j}" ${full} fill="#0B1F3A" fill-opacity=".14" opacity="0"/>`).join("") +
+        "</g></svg>\n";
+    }
+    return [h, js, inn];
+  }
+  /* everything that was added, in this order -> [html, gsap lines] each */
+  function draws(items, W, H) {
+    const [h, js, inn] = dims(items, W, H);
+    return [...(h ? [[h, js]] : []), ...items.map((x, n) => draw(inn.has(n) ? { ...x, dim: false } : x, n))];
   }
 
   /* ---- captions go with the phrase of the voice they belong to (project.py caps_at). by: phrase -> seconds; gives caption -> [start, end], only those that change */
@@ -141,7 +205,7 @@
     );
   }
 
-  const api = { captionTimes, soundsOf, warper, draw };
+  const api = { captionTimes, soundsOf, warper, draw, draws };
   if (typeof module !== "undefined") module.exports = api;
   else root.HCE = api;
 })(typeof window !== "undefined" ? window : this);

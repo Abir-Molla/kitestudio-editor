@@ -42,14 +42,17 @@ head = next(
 items = [
     x("e-1", "zoom", .6, 2.6, rect=[60, 300, 250, 140.5]), x("e-2", "zoom", 6.6, 7.6, rect=[80, 300, 270, 480]),
     x("e-3", "box", .4, 1.6, rect=[60, 700, 200, 70], look="box", dim=False),
+    x("e-10", "box", 5.9, 6.5, rect=[60, 700, 200, 70], look="box"),
+    x("e-11", "box", 5.9, 6.5, rect=[300, 560, 160, 90], look="circle"),
+    x("e-12", "box", 5.9, 6.5, rect=[60, 640, 260, 8], look="line"),
     x("e-4", "arrow", 1.8, 2.9, pts=[80, 800, 260, 700]),
     x("e-5", "blur", 2, 4.3, rect=[60, 60, 240, 60], strength=12),
     x("e-6", "cover", 4.2, 5.6, rect=[200, 320, 160, 70], color="#0E8F54"),
-    x("e-7", "text", 4.4, 5.8, x=120, y=800, text="Added here", look="label", size=1.4), x("e-8", "cut", *CUT),
+    x("e-7", "text", 4.4, 5.8, x=120, y=800, text="Added here", look="label", size=1.4, under=True), x("e-8", "cut", *CUT),
     x("e-9", "sound", 5, 5.2, snd="pop", vol=1),
     {"id": L[1]["id"], "type": "say", "a": L[1]["a"] + .2, "b": L[1]["b"] + .2, "by": .2},
     {"id": L[3]["v"], "type": "loud", "a": L[3]["a"], "b": L[3]["b"], "vol": 0},
-    {"id": f"pos/short/{head}", "type": "pos", "a": 0, "b": 6, "dx": 0, "dy": 0, "size": 56},
+    {"id": f"pos/short/{head}", "type": "pos", "a": 0, "b": 6, "dx": 0, "dy": 0, "size": 56, "under": "#6FA8FF"},
     *(
         {**i, "text": "Second" if i["id"] == cap["id"] else "My video" if i["id"] == title["id"] else i["text"]}
         for i in server.scene_items(M)
@@ -59,7 +62,7 @@ r = server.write_edits(P, {"items": items, "key": M["key"][0], "rev": "none"})
 ok("every edit is saved", not r["problems"], json.dumps(r["problems"]) if r["problems"] else "")
 st = server.state(P)
 ok(
-    "and nothing waits", not st["stale"] and len([i for i in st["items"] if i["src"] == "user"]) == 9,
+    "and nothing waits", not st["stale"] and len([i for i in st["items"] if i["src"] == "user"]) == 12,
     str(st["stale"])[:300]
 )
 t0 = time.time()

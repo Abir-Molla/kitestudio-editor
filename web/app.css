@@ -162,12 +162,16 @@ body:has(.ed:not(.rev)) #toasts{bottom:auto;top:108px}body:has(.ed.rev) #toasts{
 .sel.z{outline:0;box-shadow:0 0 0 4px #1E6BFF,0 0 0 4000px rgba(6,20,42,.5)}
 .sel.st{cursor:text;pointer-events:none;outline:0;border-radius:10px;box-shadow:0 0 0 5px #1E6BFF,0 0 0 9px #fff}.sel.st.ov{box-shadow:0 0 0 4px rgba(94,150,255,.9)}
 .sel.st.mn{box-shadow:0 0 0 4px #1E6BFF,0 0 0 7px #fff}.band{position:absolute;box-sizing:border-box;border:3px solid #1E6BFF;background:rgba(30,107,255,.18);border-radius:4px}
+.sel.ln{outline:0;box-shadow:none}.sel.ln::before{content:"";position:absolute;inset:-16px 0}
 .sel i{position:absolute;width:26px;height:26px;margin:-13px;background:#fff;border:4px solid #1E6BFF;border-radius:50%;touch-action:none}
 .sel .lbl{position:absolute;left:0;top:-52px;background:#1E6BFF;color:#fff;font-weight:700;font-size:28px;padding:4px 14px;border-radius:8px;white-space:nowrap}
 .sel.low .lbl{top:12px;left:12px}
 .trans{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;padding:6px 10px;background:var(--surface);flex:none}
 .trans .row{gap:6px;white-space:nowrap;min-width:0}.trans .end{justify-content:flex-end}.trans .time{font-size:13px}#len{padding-left:6px;overflow:hidden;text-overflow:ellipsis}
 .playb{width:36px;height:36px;border-radius:50%}
+.vol{display:inline-flex;align-items:center;gap:2px;flex:none}.vol input{width:72px;height:20px;margin:0}.vol [aria-pressed=true]{color:var(--bad)}
+.tools kbd,.tlb kbd,.fx kbd{font:700 11px/1 var(--mono,inherit);font-family:inherit;color:var(--ink-2);background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:2px 4px}.fx kbd{margin-left:6px}
+.btn.s[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-ink)}
 .pvz[data-on]{background-color:var(--accent-soft);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
 .pvz{width:auto;height:28px;padding:0 0 0 10px;font-size:12px}select.pvz{padding-right:26px;background-position:right 8px center}
 .scrub{position:relative;display:none;gap:2px;height:18px;padding:7px 0;margin:0 12px;background:none;cursor:pointer;touch-action:none;flex:none}.rev .scrub,.big .scrub{display:flex}.rev .edC,.big .edC{background:var(--surface)}.rev .pv,.big .pv{background:var(--well)}
@@ -268,9 +272,12 @@ pre{font:11px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;overflow-wra
 .insp a.btn{justify-content:center}
 @media (max-height:760px){.insp{padding:12px;gap:11px}.nbox{padding:10px}#nts,#det{gap:11px}}
 @media (max-width:1360px){.top .ttl{flex-basis:190px}.tabs a{padding:0 9px}}
+@container (max-width:1180px){.tools kbd{display:none}}
 @container (max-width:935px){.tools .btn{padding:0 6px}.tools .dv{margin:0 4px}}
-@container (max-width:725px){.tools .btn{padding:0 7px}.tools .btn span:not(.dv){display:none}#len{display:none}}
-@container (max-width:570px){.trans{grid-template-columns:auto 1fr auto}.trans .row{justify-content:center;gap:4px}select.pvz{padding:0 20px 0 7px;background-position:right 5px center}}
+@container (max-width:812px){.tools .btn{padding:0 7px}.tools .btn span:not(.dv){display:none}}
+@container (max-width:790px){.trans .vol input{display:none}}
+@container (max-width:725px){#len{display:none}}
+@container (max-width:600px){.trans{grid-template-columns:auto 1fr auto}.trans .row{justify-content:center;gap:4px}select.pvz{padding:0 20px 0 7px;background-position:right 5px center}}
 @container (max-width:505px){.tools{gap:0;padding:6px}.tools .btn{padding:0 5px}.tools .dv{margin:0 3px}}
 @container (max-width:425px){.trans #pvz{display:none}.tools{padding:6px 4px}.tools .btn{padding:0 3px}.tools .dv{margin:0 2px}}
 @media (max-width:980px){
@@ -330,3 +337,4 @@ pre{font:11px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;overflow-wra
 .nocap #advb{display:none}.cl.voice.off{background:transparent;color:var(--ink-2);box-shadow:inset 0 0 0 1px var(--ink-2);text-decoration:line-through}.cl.voice.off .wv{opacity:.35}.cl.voice.off.on{box-shadow:0 0 0 2px var(--ink)}
 #plist .r{grid-template-columns:96px minmax(0,1fr) auto 90px 20px}#plist .st{display:block}
 @media (max-width:700px){#plist .r{grid-template-columns:72px minmax(0,1fr) auto 20px;gap:12px}#plist .wh{display:none}#plist .thumb{width:72px;height:41px}}
+@media (max-width:700px){.trans .vol input{display:none}.trans{grid-template-columns:auto 1fr auto}.trans .row{justify-content:center;gap:4px}}

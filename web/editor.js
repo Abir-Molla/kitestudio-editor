@@ -1,19 +1,21 @@
 /* Review and Edit: one preview (the project's own pages in a frame), notes, timeline, effects, undo, saving.
    E.g = the second the playhead is at. The files on this computer stay the truth. */
 const KIND = {
-  zoom: "Zoom",
-  box: "Box",
-  arrow: "Arrow",
-  blur: "Blur",
-  cover: "Cover",
-  text: "Text",
-  cut: "Cut",
-  sound: "Sound",
-  stext: "Words",
-  pos: "Box",
-  loud: "Sound",
-  say: "Voice",
-};
+    zoom: "Zoom",
+    box: "Box",
+    arrow: "Arrow",
+    blur: "Blur",
+    cover: "Cover",
+    text: "Text",
+    cut: "Cut",
+    sound: "Sound",
+    stext: "Words",
+    pos: "Box",
+    loud: "Sound",
+    say: "Voice",
+  },
+  FXKEY = { zoom: "Z", box: "B", arrow: "A", line: "U", blur: "R", cover: "V", label: "T", cut: "C" },
+  nameIt = (x) => (x.type === "box" ? { circle: "Circle", line: "Underline" }[x.look] || "Box" : KIND[x.type]);
 const LANES = [
   ["film", "Screen", "film"],
   ["voice", "Voice", "wave"],
@@ -47,7 +49,8 @@ let heard = null;
 function hear(f, vol = 0.25) {
   heard?.pause();
   heard = new Audio(`/file/${N}/assets/sfx/${f}.wav`);
-  heard.volume = clamp(vol * (M.gain || 1), 0, 1);
+  heard.own = clamp(vol * (M.gain || 1), 0, 1);
+  heard.volume = heard.own * volNowOf();
   heard.play().catch(() => toast("This sound did not play"));
 }
 function addSound(f) {
@@ -78,6 +81,7 @@ const FX = [
   ["zoom", "Zoom", "Move closer to one area"],
   ["box", "Box", "Blue frame around one area"],
   ["circle", "Circle", "Round frame for a small button"],
+  ["line", "Underline", "Blue line under words"],
   ["arrow", "Arrow", "Point at one thing"],
   ["blur", "Blur", "Hide private details"],
   ["cover", "Cover", "Hide something in the page colour"],
@@ -277,6 +281,7 @@ const NEED = [
     "fill",
     "ink",
     "size",
+    "under",
     "hide",
     "copies",
   ],
@@ -516,13 +521,14 @@ function editorHTML() {
       ["zoom", "Zoom", "Z"],
       ["box", "Box", "B"],
       ["arrow", "Arrow", "A"],
+      ["line", "Underline", "U"],
       ["blur", "Blur", "R"],
       ["cover", "Cover", "V"],
       ["label", "Text", "T"],
     ]
       .map(
         ([k, n, q]) =>
-          `<button class="btn quiet" data-e="add" data-v="${k}" title="Add ${n.toLowerCase()} here (${q})" aria-label="Add ${n.toLowerCase()}">${ic(k === "label" ? "text" : k)}<span>${n}</span></button>`,
+          `<button class="btn quiet" data-e="${k === "line" ? "under" : "add"}" data-v="${k}" title="${k === "line" ? "Underline the selected words, or add a line under words" : `Add ${n.toLowerCase()} here`} (${q})" aria-label="Add ${n.toLowerCase()}">${ic(k === "label" ? "text" : k)}<span>${n}</span><kbd>${q}</kbd></button>`,
       )
       .join("")}<span class="dv"></span>
     <button class="btn quiet" data-e="sounds" title="Add a sound effect here (E)" aria-label="Sound effect">${ic("bell")}<span>Sound</span></button><button class="btn quiet" data-e="notehere" title="Leave a note here (M)" aria-label="Leave a note">${ic("note")}<span>Note</span></button><span class="grow"></span><button class="btn quiet txt" data-e="adv" id="advb" aria-pressed="${!!E.adv}" title="Show the captions">${E.adv ? "Less" : "More"}</button><span class="dv"></span><button class="btn ico quiet" data-e="pane" data-v="L" aria-label="Left panel" title="Show or hide the left panel">${ic("pL")}</button><button class="btn ico quiet" data-e="pane" data-v="R" aria-label="Right panel" title="Show or hide the right panel">${ic("pR")}</button></div>
@@ -530,7 +536,7 @@ function editorHTML() {
     <div class="scrub" id="scrub" role="slider" tabindex="-1" aria-label="Whole video" aria-valuemin="0" aria-valuemax="${Math.round(M.total)}"></div>
     <div class="trans"><div class="row"><span class="time num" id="time"></span><span class="sm mut num" id="len"></span></div>
     <div class="row"><button class="btn ico quiet" data-e="jump" data-v="-1" aria-label="Previous" title="Previous (↑)">${ic("prev")}</button><button class="btn ico pri playb" data-e="play" id="pbtn" aria-label="Play" title="Play or pause (Space)">${ic("play")}</button><button class="btn ico quiet" data-e="jump" data-v="1" aria-label="Next" title="Next (↓)">${ic("next")}</button></div>
-    <div class="row end">${speedBox()}<select class="fld pvz" id="pvz" aria-label="Picture size" title="Picture size">${[
+    <div class="row end">${volBox()}${speedBox()}<select class="fld pvz" id="pvz" aria-label="Picture size" title="Picture size">${[
       [0, "Fit"],
       [0.5, "50%"],
       [0.75, "75%"],
@@ -544,7 +550,7 @@ function editorHTML() {
       )}<option value="x" hidden></option></select><button class="btn ico quiet" data-e="big" id="bigb" aria-label="Full screen" title="Full screen (F)">${ic("full")}</button></div></div>
   </section>
   <section class="edR" aria-label="Details"><div id="insp" class="insp">${`${noteBox()}<div id="nts"></div>`}<div id="det"></div></div></section>
-  <section class="tl" aria-label="Timeline"><div class="tlb"><b class="rvh">Sections</b><span class="edt"><button class="btn quiet" data-e="split" title="${keyed("Split at the playhead (⌘ B)")}" aria-label="Split">${ic("split")}<span>Split</span></button><button class="btn quiet" data-e="add" data-v="cut" title="Cut out a piece at the playhead (C)" aria-label="Cut">${ic("cut")}<span>Cut</span></button><button class="btn ico quiet" data-e="del" aria-label="Delete" title="Delete (Delete)">${ic("trash")}</button><span class="dv"></span><button class="btn quiet" data-e="snapt" id="snapb" aria-pressed="${E.snap}" title="Snap to lines and other items (N)" aria-label="Snap">${ic("magnet")}<span>Snap</span></button><button class="btn ico quiet" data-e="keys" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">${ic("keys")}</button></span><span class="grow"></span>
+  <section class="tl" aria-label="Timeline"><div class="tlb"><b class="rvh">Sections</b><span class="edt"><button class="btn quiet" data-e="split" title="${keyed("Split at the playhead (⌘ B)")}" aria-label="Split">${ic("split")}<span>Split</span></button><button class="btn quiet" data-e="add" data-v="cut" title="Cut out a piece at the playhead (C)" aria-label="Cut">${ic("cut")}<span>Cut</span><kbd>C</kbd></button><button class="btn ico quiet" data-e="del" aria-label="Delete" title="Delete (Delete)">${ic("trash")}</button><span class="dv"></span><button class="btn quiet" data-e="snapt" id="snapb" aria-pressed="${E.snap}" title="Snap to lines and other items (N)" aria-label="Snap">${ic("magnet")}<span>Snap</span></button><button class="btn ico quiet" data-e="keys" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">${ic("keys")}</button></span><span class="grow"></span>
     <button class="btn s quiet edt" data-e="fitz" title="Show this part (\\)">This part</button><button class="btn s quiet edt" data-e="fita" title="Show everything">All</button><button class="btn ico s quiet" data-e="tz" data-v="-1" aria-label="Smaller" title="Smaller">${ic("minus")}</button><input type="range" id="tz" min="0" max="100" step="1" aria-label="Timeline size"><button class="btn ico s quiet" data-e="tz" data-v="1" aria-label="Bigger" title="Bigger">${ic("plus")}</button></div>
     <div class="secs" id="secs"></div><div class="ov" id="ov"></div>
     <div class="trk"><div class="names" id="names"></div><div class="sclx" id="sclx"><div class="lanes" id="lanes"></div></div></div>
@@ -614,6 +620,7 @@ addEventListener("message", (e) => {
   }
   PL = f.contentWindow.Player;
   PL.speed = E.speed || 1;
+  PL.vol = volNowOf();
   PL.on(onTime, () => {
     setPlay(false);
   });
@@ -806,6 +813,9 @@ function handles() {
       w = e ? e.offsetWidth : 300,
       q = e ? e.offsetHeight : 70;
     h = `<div class="sel" data-h="mv" style="left:${X(s.x)}px;top:${Y(s.y)}px;width:${w * sc}px;height:${q * sc}px"></div>`;
+  } else if (s.look === "line") {
+    const r = s.rect;
+    h = `<div class="sel ln" data-h="mv" style="left:${X(r[0])}px;top:${Y(r[1])}px;width:${r[2] * sc}px;height:${r[3] * sc}px"><i data-h="w" style="left:0;top:50%;cursor:ew-resize"></i><i data-h="e" style="left:100%;top:50%;cursor:ew-resize"></i></div>`;
   } else {
     const r = s.rect;
     h = `<div class="sel ${s.type === "zoom" ? "z" : ""} ${Y(r[1]) < 90 ? "low" : ""}" data-h="mv" style="left:${X(r[0])}px;top:${Y(r[1])}px;width:${r[2] * sc}px;height:${r[3] * sc}px">${s.type === "zoom" ? `<span class="lbl">Zoom ${zoomX(s).toFixed(1)}x</span>` : ""}${["nw", "ne", "sw", "se"].map((k) => `<i data-h="${k}" style="left:${k[1] === "w" ? 0 : 100}%;top:${k[0] === "n" ? 0 : 100}%;cursor:${k === "nw" || k === "se" ? "nwse" : "nesw"}-resize"></i>`).join("")}</div>`;
@@ -892,20 +902,10 @@ function drawLanes() {
   for (let t = Math.ceil(ta / step) * step; t < tb; t += step) ru += `<span class="num" style="left:${pc(t)}">${fmt(t, 0)}</span>`;
   const clip = (x) => {
     const nm =
-        x.type === "sound"
-          ? sname(x.snd)
-          : x.type === "zoom"
-            ? "Zoom"
-            : CAPT.has(x.id)
-              ? capText(x.id)
-              : x.text
-                ? x.text
-                : x.look === "circle"
-                  ? "Circle"
-                  : KIND[x.type],
+        x.type === "sound" ? sname(x.snd) : x.type === "zoom" ? "Zoom" : CAPT.has(x.id) ? capText(x.id) : x.text ? x.text : nameIt(x),
       cw = (x.b - x.a) * pps,
       bad = probOf(x);
-    return `<div class="cl ${x.type} ${cw > 34 ? "" : "sm"} ${x.src === "build" && !isChanged(x) ? "byc" : ""} ${x.id === E.sel ? "on" : ""} ${bad ? "bad" : ""}" role="button" tabindex="0" data-id="${esc(x.id)}" style="left:${pc(x.a)};width:${wd(x.b - x.a)}${E.rows[laneOf(x.type)] > 1 ? `;--r:${rowOf.get(x.id)}` : ""}" title="${esc((x.type === "sound" ? nm : KIND[x.type]) + (x.text ? ": " + x.text : "") + (bad ? ". " + bad : ""))}" aria-label="${esc(KIND[x.type])} at ${fmt(x.a)}">${cw > 74 && !["cut", "stext"].includes(x.type) ? ic(x.look === "circle" ? "circle" : x.type === "sound" ? "bell" : x.type) : ""}${cw > 44 ? `<span class="clip1">${esc(nm)}</span>` : ""}${x.type === "stext" ? "" : (x.type === "sound" ? "" : '<b class="g l"></b>') + '<b class="g r"></b>'}</div>`;
+    return `<div class="cl ${x.type} ${cw > 34 ? "" : "sm"} ${x.src === "build" && !isChanged(x) ? "byc" : ""} ${x.id === E.sel ? "on" : ""} ${bad ? "bad" : ""}" role="button" tabindex="0" data-id="${esc(x.id)}" style="left:${pc(x.a)};width:${wd(x.b - x.a)}${E.rows[laneOf(x.type)] > 1 ? `;--r:${rowOf.get(x.id)}` : ""}" title="${esc((x.type === "sound" ? nm : nameIt(x)) + (x.text ? ": " + x.text : "") + (bad ? ". " + bad : ""))}" aria-label="${esc(nameIt(x))} at ${fmt(x.a)}">${cw > 74 && !["cut", "stext"].includes(x.type) ? ic(x.look === "circle" ? "circle" : x.type === "sound" ? "bell" : x.type) : ""}${cw > 44 ? `<span class="clip1">${esc(nm)}</span>` : ""}${x.type === "stext" ? "" : (x.type === "sound" ? "" : '<b class="g l"></b>') + '<b class="g r"></b>'}</div>`;
   };
 
   const vclip = (x) => {
@@ -1001,7 +1001,7 @@ function drawLines() {
     $(".tl-lines").scrollTop = st;
     lastLine = -1;
   } else
-    o.innerHTML = `<div class="lib"><p class="sm mut">Click one to add it at the playhead.</p><button class="btn s" data-e="sounds">${ic("bell")}Sound effects</button>${FX.map(([k, n, d]) => `<button class="fx" data-e="add" data-v="${k}"><span class="d" ${k === "cover" ? 'style="background:#F1F3F4;color:#44546C"' : k === "key" ? 'style="background:#1E6BFF"' : k === "tick" ? 'style="background:#0E8F54"' : ""}>${{ label: "Your text", key: "Step 1", tick: "It works", third: "Your name", cover: "Hidden" }[k] || ic(k)}</span><span><b>${n}</b><br><span class="sm mut">${d}</span></span></button>`).join("")}<h3 id="sfxh">Sound effects</h3>${
+    o.innerHTML = `<div class="lib"><p class="sm mut">Click one to add it at the playhead.</p><button class="btn s" data-e="sounds">${ic("bell")}Sound effects</button>${FX.map(([k, n, d]) => `<button class="fx" data-e="${k === "line" ? "under" : "add"}" data-v="${k}"><span class="d" ${k === "cover" ? 'style="background:#F1F3F4;color:#44546C"' : k === "key" ? 'style="background:#1E6BFF"' : k === "tick" ? 'style="background:#0E8F54"' : ""}>${{ label: "Your text", key: "Step 1", tick: "It works", third: "Your name", cover: "Hidden" }[k] || ic(k)}</span><span><b>${n}</b>${FXKEY[k] ? `<kbd>${FXKEY[k]}</kbd>` : ""}<br><span class="sm mut">${d}</span></span></button>`).join("")}<h3 id="sfxh">Sound effects</h3>${
       sids()
         .map(
           (f) =>
@@ -1117,7 +1117,7 @@ const otherFont = () => {
     : "";
 };
 /* edits that are not in the video, because that place was changed or because they need a yes. Each says what it is, where, why, and what the buttons do */
-const WHAT = (x) => KIND[x.type] || "Item",
+const WHAT = (x) => nameIt(x) || "Item",
   HALF = "This cuts a sentence in the middle",
   GOES = {
     stext: "To change the new words, click them on the picture.",
@@ -1261,7 +1261,11 @@ function drawInsp() {
     f =
       rng("zoom", "How close", z, 1.1, 2.5, 0.05, z.toFixed(2) + "x") +
       `<p class="sm mut">Drag the frame on the picture to choose the area. Press play to see the move. Captions stay as they are.</p>`;
-  if (x.type === "box")
+  if (x.look === "line" && x.type === "box")
+    f =
+      rng("thick", "Thickness", x.rect[3], 3, 24, 1, Math.round(x.rect[3]) + " px") +
+      `<p class="sm mut">Drag the line under the words, and drag a dot to make it longer or shorter.</p>`;
+  else if (x.type === "box")
     f = `<div><span class="lab">Shape</span><div class="seg"><button data-e="set" data-k="look" data-v="box" aria-pressed="${x.look !== "circle"}">Box</button><button data-e="set" data-k="look" data-v="circle" aria-pressed="${x.look === "circle"}">Circle</button></div></div><label class="row"><input type="checkbox" data-p="dim" ${x.dim === false ? "" : "checked"}> Make the rest a little darker</label>`;
   if (x.type === "arrow") f = `<p class="sm mut">Drag the two dots on the picture. The arrow points at the second one.</p>`;
   if (x.type === "blur")
@@ -1271,7 +1275,7 @@ function drawInsp() {
   if (x.type === "cover")
     f = `<div><span class="lab">Colour</span><div class="row">${["#F1F3F4", "#FFFFFF", "#0B1F3A", "#F8F9FA"].map((c) => `<button class="sw" style="background:${c}" data-e="set" data-k="color" data-v="${c}" aria-label="Colour ${c}" aria-pressed="${x.color === c}"></button>`).join("")}<button class="btn s" data-e="pickc">Match page</button></div></div><p class="sm mut">A cover hides a place completely. Match page takes the colour from right below it.</p>`;
   if (x.type === "text")
-    f = `<div><label class="lab" for="ftx">Text</label><input class="fld" id="ftx" data-p="text" maxlength="120" value="${esc(x.text)}"></div><div><label class="lab" for="flk">Style</label><select class="fld" id="flk" data-p="look">${[
+    f = `<div><button class="btn s" data-e="under" aria-pressed="${!!x.under}" title="Underline (U)">${ic("line")}Underline</button></div><div><label class="lab" for="ftx">Text</label><input class="fld" id="ftx" data-p="text" maxlength="120" value="${esc(x.text)}"></div><div><label class="lab" for="flk">Style</label><select class="fld" id="flk" data-p="look">${[
       ["label", "Label"],
       ["key", "Step badge"],
       ["tick", "Success tag"],
@@ -1291,7 +1295,7 @@ function drawInsp() {
       half = V.some((v) => v.a < x.a - 0.05 || v.b > x.b + 0.05);
     f = `<div class="note">${ic("cut")}<div class="body">${!hit.length ? "Only silent video is removed." : half ? "The words inside the cut go too:" : "This also removes the voice for:"}${hit.map((l) => `<p style="margin-top:4px">"${esc(l.text)}"</p>`).join("")}</div></div>${half ? `<button class="btn" data-e="whole">Cut whole sentences instead</button>` : ""}`;
   }
-  o.innerHTML = `<div class="row"><h2 class="grow">${x.look === "circle" ? "Circle" : KIND[x.type]}</h2><span class="tag">${x.src === "build" ? (ch ? "Changed by you" : "Original") : "Added by you"}</span></div>${bad ? `<div class="note warn">${ic("warn")}<div class="body"><b>Not in the video yet</b><p style="margin-top:2px">${esc(bad)}.</p></div></div>` : ""}${f}
+  o.innerHTML = `<div class="row"><h2 class="grow">${nameIt(x)}</h2><span class="tag">${x.src === "build" ? (ch ? "Changed by you" : "Original") : "Added by you"}</span></div>${bad ? `<div class="note warn">${ic("warn")}<div class="body"><b>Not in the video yet</b><p style="margin-top:2px">${esc(bad)}.</p></div></div>` : ""}${f}
   ${`<div class="f2"><div><label class="lab" for="fa">Starts</label><input class="fld num" id="fa" data-p="a" value="${fmt(x.a, isVoice(x) || x.type === "sound" ? 2 : 1)}"></div><div ${isVoice(x) ? "hidden" : ""}><label class="lab" for="fb">Lasts</label><input class="fld num" id="fb" data-p="len" value="${(x.b - x.a).toFixed(x.type === "sound" ? 2 : 1)} s"></div></div>`}
   <p class="sm mut" ${isVoice(x) ? "hidden" : ""}>${lineText(x.a + 0.3) ? `With the line: "${esc(lineText(x.a + 0.3))}"` : ""}</p>
   <div class="row wrap">${x.src === "build" ? (ch || volNow(x) !== 1 ? `<button class="btn s" data-e="reset">Back to the original</button>` : "") : `${`<button class="btn s" data-e="dup">Duplicate</button>`}`}${`<button class="btn s bad" data-e="del">${ic("trash")}${x.type === "say" ? "Turn it off" : "Delete"}</button>`}</div>
@@ -1348,7 +1352,7 @@ function drawScene(o, x) {
     o.innerHTML =
       head(
         isCap(x) ? "Caption" : "Words on screen",
-        l.some((i) => isChanged(byId(i))) || inked(x) || isSized(x),
+        l.some((i) => isChanged(byId(i))) || inked(x) || lined(x.id) || isSized(x),
       ) +
       l
         .map(
@@ -1421,8 +1425,6 @@ function apart(x) {
   const O = E.items.filter((y) => laneOf(y.type) === laneOf(x.type) && y.a < x.b && y.b > x.a),
     at = (y) => y.rect || y.pts || [y.x, y.y],
     hit = () => O.some((y) => y.type === x.type && Math.abs(at(y)[0] - at(x)[0]) < 24 && Math.abs(at(y)[1] - at(x)[1]) < 24);
-  if (x.type === "box" && O.some((y) => y.type === "box" && y.dim !== false))
-    x.dim = false; /* one box makes the rest darker, that is enough */
   for (let i = 0; i < 12 && hit(); i++) {
     if (x.rect) {
       const h = x.rect[3] + 20;
@@ -1446,7 +1448,7 @@ const zoomTo13 = (c) => {
 function add(kind) {
   if (!PL || E.broken) return;
   if (E.playing) setPlay(false);
-  if (E.lock[laneOf(kind === "circle" ? "box" : ["label", "key", "tick", "third"].includes(kind) ? "text" : kind)])
+  if (E.lock[laneOf(kind === "circle" || kind === "line" ? "box" : ["label", "key", "tick", "third"].includes(kind) ? "text" : kind)])
     return toast("That row is locked");
   const id = newId(),
     a = r2(Math.max(0, Math.min(E.g, TL - 1))),
@@ -1461,7 +1463,11 @@ function add(kind) {
     };
   if (kind === "zoom") Object.assign(x, { type: "zoom", rect: zoomTo13(c) });
   else if (kind === "box" || kind === "circle") Object.assign(x, { type: "box", look: kind, rect: at(360, kind === "circle" ? 160 : 90) });
-  else if (kind === "blur") Object.assign(x, { type: "blur", rect: at(360, 80), strength: 18 });
+  else if (kind === "line") {
+    const r = at(300, 8);
+    r[1] = r2(clamp(c[1] + 24, 0, FH - 8));
+    Object.assign(x, { type: "box", look: "line", rect: r });
+  } else if (kind === "blur") Object.assign(x, { type: "blur", rect: at(360, 80), strength: 18 });
   else if (kind === "cover") {
     x = { ...x, type: "cover", rect: at(420, 90), color: "#FFFFFF" };
     try {
@@ -1494,7 +1500,7 @@ function add(kind) {
   change(() => E.items.push(x));
   if (x.type !== "cut" && !(E.g >= x.a && E.g < x.b - 0.5)) seek(x.a + 0.5);
   else if (x.type !== "cut" && E.g - x.a < 0.5) seek(Math.min(x.a + 0.5, x.b - 0.1));
-  toast(`${KIND[x.type]} added at ${fmt(x.a)}`, "Undo", () => undo(-1));
+  toast(`${nameIt(x)} added at ${fmt(x.a)}`, "Undo", () => undo(-1));
   if (x.type === "text") {
     const q = $("#ftx");
     q?.focus();
@@ -1523,7 +1529,7 @@ function del() {
   change(() => {
     E.items = E.items.filter((y) => y.id !== x.id);
   });
-  toast(`${KIND[x.type]} deleted`, "Undo", () => undo(-1));
+  toast(`${nameIt(x)} deleted`, "Undo", () => undo(-1));
 }
 
 function select(id, jump) {
@@ -1588,12 +1594,12 @@ function boxTo(x, dx, dy) {
   x.dx = Math.round(dx);
   x.dy = Math.round(dy);
 }
-const push = (dx, dy) => {
-    if (several()) return pushMany(dx, dy);
+const push = (dx, dy, how = change) => {
+    if (several()) return pushMany(dx, dy, how);
     const id = E.sel,
       r = PL?.scenes.place(id);
     if (!r) return r ? 0 : toast("Move the playhead to a moment where you see this box");
-    change(() => {
+    how(() => {
       const x = own(id);
       boxTo(x, x.dx + clamp(dx, -r[0] - r[2] / 2, FW - r[0] - r[2] / 2), x.dy + clamp(dy, -r[1] - r[3] / 2, FH - r[1] - r[3] / 2));
     });
@@ -1604,6 +1610,55 @@ const push = (dx, dy) => {
       hsKey = "";
       handles();
     });
+/* the arrow keys on the picture: what is selected and can be seen now moves a little. Taps one after another are one step of undo.
+   False: nothing there can move, so the keys go on with the playhead as before */
+let keyRun = [0, "", -1];
+const oneRun = (fn) => {
+  const k = several() ? E.many.join() : E.sel,
+    n = performance.now();
+  if (k === keyRun[1] && n - keyRun[0] < 900 && E.past.length === keyRun[2]) {
+    fn();
+    edited();
+    drawInsp();
+  } else change(fn);
+  keyRun = [performance.now(), k, E.past.length];
+};
+function moveKey(e, k) {
+  if (!PL || rev() || E.playing) return false;
+  const n = e.shiftKey ? 20 : 2,
+    dx = k === "arrowleft" ? -n : k === "arrowright" ? n : 0,
+    dy = k === "arrowup" ? -n : k === "arrowdown" ? n : 0,
+    x = cur();
+  if (several()) {
+    if (!manySeen()) return false;
+    push(dx, dy, oneRun);
+    return true;
+  }
+  if (x?.type === "pos") {
+    if (E.lock.beat || !PL.scenes.place(E.sel)) return false;
+    push(dx, dy, oneRun);
+    return true;
+  }
+  if (!x || x.type === "zoom" || !fxOn(x) || E.lock[laneOf(x.type)] || E.off[laneOf(x.type)]) return false;
+  const go = (d, a, z) => clamp(d, Math.min(0, -a), Math.max(0, z)),
+    p = x.pts,
+    el = x.type === "text" && PL.el(x.id);
+  oneRun(() => {
+    if (x.rect) {
+      const r = x.rect;
+      x.rect = [r2(r[0] + go(dx, r[0], FW - r[0] - r[2])), r2(r[1] + go(dy, r[1], FH - r[1] - r[3])), r[2], r[3]];
+    } else if (p) {
+      const a = go(dx, Math.min(p[0], p[2]), FW - Math.max(p[0], p[2])),
+        b = go(dy, Math.min(p[1], p[3]), FH - Math.max(p[1], p[3]));
+      x.pts = p.map((v, i) => Math.round(v + (i % 2 ? b : a)));
+    } else {
+      x.x = Math.round(x.x + go(dx, x.x, FW - x.x - (el?.offsetWidth || 120)));
+      x.y = Math.round(x.y + go(dy, x.y, FH - x.y - (el?.offsetHeight || 60)));
+    }
+  });
+  frames();
+  return true;
+}
 /* an added box, arrow, blur, cover or text at this place of the picture */
 const fxAt = (px, py) =>
   E.items
@@ -1612,8 +1667,9 @@ const fxAt = (px, py) =>
     .find((x) => {
       if (x.type === "zoom") return false;
       if (x.rect) {
-        const r = x.rect;
-        return px > r[0] && px < r[0] + r[2] && py > r[1] && py < r[1] + r[3];
+        const r = x.rect,
+          q = x.look === "line" ? 14 : 0;
+        return px > r[0] - q && px < r[0] + r[2] + q && py > r[1] - q && py < r[1] + r[3] + q;
       }
       if (x.type === "text") {
         const el = PL.el(x.id);
@@ -1780,7 +1836,8 @@ document.addEventListener("pointerdown", (e) => {
             y2 = Y + H;
           if (k.includes("w")) x1 = clamp(X + dx, 0, x2 - 30);
           else x2 = clamp(x2 + dx, x1 + 30, FW);
-          if (k.includes("n")) y1 = clamp(Y + dy, 0, y2 - 24);
+          if (x.look === "line");
+          else if (k.includes("n")) y1 = clamp(Y + dy, 0, y2 - 24);
           else y2 = clamp(y2 + dy, y1 + 24, FH);
           X = x1;
           Y = y1;
@@ -1954,7 +2011,12 @@ document.addEventListener("input", (e) => {
     snap();
     liveKey = p + x.id;
   }
-  if (p === "zoom") {
+  if (p === "thick") {
+    const z = +e.target.value;
+    x.rect = [x.rect[0], x.rect[1], x.rect[2], z];
+    $("#v-thick").textContent = z + " px";
+    PL?.settled().then(handles);
+  } else if (p === "zoom") {
     const z = +e.target.value,
       A = zArea(x),
       w = A[2] / z,
@@ -2018,10 +2080,10 @@ document.addEventListener("change", (e) => {
 document.addEventListener("keydown", (e) => {
   if ($("dialog[open]") || !$("#ed") || !$("#ed").offsetParent || E.conflict) return;
   const m = e.metaKey || e.ctrlKey,
-    k = e.key.toLowerCase(),
+    k = keyOf(e),
     ty = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !["range", "checkbox"].includes(e.target.type);
   if (ty) return;
-  if (E.view === "review" && ![" ", "arrowleft", "arrowright"].includes(k)) return;
+  if (E.view === "review" && ![" ", "arrowleft", "arrowright", ",", "."].includes(k)) return;
   if (m && k === "z") {
     e.preventDefault();
     return undo(e.shiftKey ? 1 : -1);
@@ -2043,9 +2105,13 @@ document.addEventListener("keydown", (e) => {
   }
   if (e.key === "Escape") return $(".drawer") ? 0 : select(null);
   if (e.target.type === "range") return;
+  if (k === "," || k === ".") {
+    e.preventDefault();
+    if (E.playing) setPlay(false);
+    return seekG(gt() + (k === "," ? -1 : 1) / 30);
+  }
   if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
     e.preventDefault();
-    if (e.altKey && (several() || cur()?.type === "pos")) return push(e.key === "ArrowLeft" ? -2 : 2, 0);
     if (e.altKey && cur()?.type === "say") return nudge((e.key === "ArrowLeft" ? -1 : 1) / 30);
     if (E.playing) setPlay(false);
     return seekG(gt() + (e.key === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 1 : 1 / 30));
@@ -2057,6 +2123,10 @@ document.addEventListener("keydown", (e) => {
   if (k === "m" && !e.repeat) {
     e.preventDefault();
     return noteHere();
+  }
+  if (k === "u" && !e.repeat) {
+    e.preventDefault();
+    return EA.under();
   }
   const q = { z: "zoom", b: "box", a: "arrow", r: "blur", v: "cover", t: "label", c: "cut" }[k];
   if (q && !e.repeat) {
@@ -2146,7 +2216,7 @@ const EA = {
     edited();
     drawInsp();
     seek(Math.min(x.a + 0.5, x.b - 0.1));
-    toast(`${KIND[x.type]} placed at ${fmt(x.a)}`);
+    toast(`${nameIt(x)} placed at ${fmt(x.a)}`);
   },
   usecut: async (v) => {
     await keepOld();
@@ -2291,6 +2361,7 @@ const EA = {
           delete y.ink;
           delete y.grad;
           delete y.size;
+          delete y.under;
         }
         const x = own(id),
           c = x.copies;

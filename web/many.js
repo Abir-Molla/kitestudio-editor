@@ -116,11 +116,12 @@
       }
     });
   }
-  function pushMany(dx, dy) {
+  const manySeen = () => E.many.some(whereIs);
+  function pushMany(dx, dy, how = change) {
     const l = E.many;
     if (!l.some(whereIs)) return toast("Move the playhead to a moment where you see them");
     const g = reach(l);
-    change(() => shiftAll(l, before(l), clamp(dx, g[0], g[1]), clamp(dy, g[2], g[3])));
+    how(() => shiftAll(l, before(l), clamp(dx, g[0], g[1]), clamp(dy, g[2], g[3])));
     frames();
   }
   function hideMany() {
@@ -237,5 +238,5 @@
     <div class="row wrap"><button class="btn s" data-e="hidemany" title="Hide (Delete)">${ic("eyeoff")}Hide all of them</button><button class="btn s" data-e="nomany" title="Esc">Select nothing</button></div>`;
   }
   Object.assign(EA, { hidemany: hideMany, nomany: () => select(null) });
-  Object.assign(window, { several, selectMany, manyFrames, manyPanel, pressMany, pushMany, hideMany });
+  Object.assign(window, { several, selectMany, manyFrames, manyPanel, pressMany, pushMany, manySeen, hideMany });
 })();

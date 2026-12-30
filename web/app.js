@@ -372,7 +372,7 @@ const line1 = (x) => {
   if (VOL.has(x.id)) return `Voice ${x.vol < 0.005 ? "off" : `at ${Math.round(x.vol * 100)}%`}: "${esc(VOL.get(x.id).text)}"`;
   if (x.type === "loud") return `${sndName(x)} sound ${x.vol < 0.005 ? "off" : `at ${Math.round(x.vol * 100)}%`} at ${fmt(sndAt(x.id)[0])}`;
   if (x.type === "say") return `Voice moved${wordsOf(x) ? `: "${esc(wordsOf(x))}"` : ""} at ${fmt(w)}`;
-  return `${x.type === "text" ? `Text "${esc(x.text)}"` : x.type === "stext" ? `${isCap(x) ? "Caption" : "Words"}: "${esc(x.text)}"` : x.type === "sound" ? `Sound "${esc(sname(x.snd))}"` : KIND[x.type]} ${x.type === "stext" && !isCap(x) ? scene() : `at ${fmt(w)}`}`;
+  return `${x.type === "text" ? `Text "${esc(x.text)}"` : x.type === "stext" ? `${isCap(x) ? "Caption" : "Words"}: "${esc(x.text)}"` : x.type === "sound" ? `Sound "${esc(sname(x.snd))}"` : nameIt(x)} ${x.type === "stext" && !isCap(x) ? scene() : `at ${fmt(w)}`}`;
 };
 function renDraw(d) {
   const j = d.job && d.job.kind === "render" ? d.job : null,
@@ -421,6 +421,7 @@ function renDraw(d) {
   if (v) {
     v.onloadedmetadata = () => {
       v.playbackRate = E.speed || 1;
+      setVol(E.vol, E.mute);
       if (!v.currentTime && v.paused) v.currentTime = P0;
     };
     v.onplay = () => {

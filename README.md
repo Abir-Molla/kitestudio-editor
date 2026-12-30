@@ -70,7 +70,7 @@ Click a title or a caption and type. You see it at once, in the right font and a
 
 **Show where to look**
 
-Add a zoom, box, arrow, blur, cover or text, and drag it into place. The rest can get a little darker.
+Add a zoom, box, arrow, underline, blur, cover or text, and drag it into place. The rest can get a little darker.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/box-dark.webp"><img src="docs/images/box-light.webp" alt="A box and an arrow on the picture"></picture>
 

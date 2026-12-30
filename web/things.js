@@ -4,7 +4,7 @@
 const isCopy = (id) => /\/\d+~\d+$/.test(id || ""),
   ofCopy = (id) => /^(.*)~(\d+)$/.exec(id).slice(1),
   LIMIT = [0.1, 6];
-const plainThing = (x) => !x.dx && !x.dy && (x.s || 1) === 1 && !x.fill && !x.ink && !x.size && !x.hide && !x.copies?.length;
+const plainThing = (x) => !x.dx && !x.dy && (x.s || 1) === 1 && !x.fill && !x.ink && !x.size && !x.under && !x.hide && !x.copies?.length;
 /* the copy with this id, as the item list holds it */
 const copyOf = (id) => {
   const [p, k] = ofCopy(id);
@@ -138,7 +138,7 @@ function takeThing(id = E.sel) {
   const p = isCopy(id) ? ofCopy(id)[0] : id,
     x = byId(id),
     c = { dx: x.dx || 0, dy: x.dy || 0 };
-  for (const k of ["s", "fill", "ink", "grad", "size", "at"]) if (x[k]) c[k] = structuredClone(x[k]);
+  for (const k of ["s", "fill", "ink", "grad", "size", "under", "at"]) if (x[k]) c[k] = structuredClone(x[k]);
   if (isCopy(id)) {
     if (x.words) c.words = { ...x.words };
     if (x.inks) c.inks = { ...x.inks };
@@ -219,15 +219,59 @@ const sizeWords = (id, z) => {
 };
 const sizePanel = (id) => {
   const z = pct(wordSize(id));
-  return `<div>${rng("tsize", "Font size", clamp(z, 30, 300), 30, 300, 5, z + "%")}${z !== 100 ? `<button class="btn s" style="margin-top:8px" data-e="unsize">Back to the original size</button>` : ""}</div>`;
+  return `<div>${rng("tsize", "Font size", clamp(z, 30, 300), 30, 300, 5, z + "%")}${z !== 100 ? `<button class="btn s" style="margin-top:8px" data-e="unsize">Back to the original size</button>` : ""}</div>${linePanel(id)}`;
 };
+/* ---- underline: the words that are selected, all the words of a selected box, an added text; with nothing of that selected, a blue line on the picture */
+const underOf = (id) =>
+    !PL || isCopy(id) ? [] : id.startsWith("pos/") ? PL.scenes.inksIn(id).map((q) => q.id) : PL.scenes.sizesOf(id).map((q) => q.id),
+  lined = (id) => {
+    const l = underOf(id);
+    return l.length > 0 && l.every((i) => E.items.find((y) => y.id === i)?.under);
+  };
+const linePanel = (id) =>
+  `<div><button class="btn s" data-e="under" aria-pressed="${lined(id)}" title="Underline (U)">${ic("line")}Underline</button></div>`;
+function underline() {
+  if (!PL || E.broken) return;
+  if (E.playing) setPlay(false);
+  const x = several() ? null : cur();
+  if (x?.type === "text") {
+    if (E.lock.text || E.lock[laneOf("text")]) return toast("That row is locked");
+    change(() => {
+      if (x.under) delete x.under;
+      else x.under = true;
+    });
+    return frames();
+  }
+  const l = [
+    ...new Set(
+      (several() ? E.many : x && (x.type === "pos" || (x.type === "stext" && !isCap(x))) ? [x.id] : [])
+        .filter((i) => /^(pos|stext)\//.test(i))
+        .flatMap(underOf),
+    ),
+  ];
+  if (l.length) {
+    if (E.lock.beat) return toast("That row is locked");
+    const on = !l.every((i) => E.items.find((y) => y.id === i)?.under),
+      see = new Map(l.map((i) => [i, PL.scenes.inkOf(i)]));
+    change(() => {
+      for (const i of l) {
+        const q = own(i),
+          c = see.get(i);
+        if (on) q.under = c?.ink && !c.grad ? true : "#6FA8FF";
+        else delete q.under;
+      }
+    });
+    return frames();
+  }
+  add("line");
+}
 /* the words of a box have their colours and sizes on items of their own; they go back together with it */
 const inkedIn = (id) =>
   PL && !isCopy(id)
     ? PL.scenes
         .inksIn(id)
         .map((q) => E.items.find((y) => y.id === q.id))
-        .filter((y) => y?.ink || y?.size)
+        .filter((y) => y?.ink || y?.size || y?.under)
     : [];
 /* what was changed, in words */
 const did = (x) => {
@@ -239,6 +283,7 @@ const did = (x) => {
   const in_ = inkedIn(x.id);
   if (x.fill || x.ink || in_.some((y) => y.ink)) l.push("other colour");
   if (x.size || in_.some((y) => y.size)) l.push("other font size");
+  if (x.under || in_.some((y) => y.under)) l.push("underlined");
   if (x.copies?.length) l.push(x.copies.length === 1 ? "copied" : `copied ${x.copies.length} times`);
   return l.join(", ");
 };
@@ -261,7 +306,7 @@ const pushButtons = () =>
     ["right", 10, 0, "Right"],
   ]
     .map(([i, a, b, n]) => `<button class="btn s" data-e="push" data-v="${a},${b}" title="${n} by 10 pixels">${ic(i)}${n}</button>`)
-    .join("")}</div>`;
+    .join("")}</div><p class="sm mut" style="margin-top:6px">Or use the arrow keys. With Shift it goes faster.</p>`;
 /* the panel */
 function thingPanel(o, x, head) {
   const cp = isCopy(x.id),
@@ -287,7 +332,7 @@ function thingPanel(o, x, head) {
     `<div class="row wrap"><button class="btn s" data-e="copything" title="${keyed("Copy (⌘ D)")}">${ic("copy")}Copy</button><button class="btn s" data-e="hideit" title="${cp ? "Remove" : "Hide"} (Delete)">${ic(cp ? "trash" : "eyeoff")}${cp ? "Remove" : "Hide"}</button></div>
     <div><span class="lab">Place</span>${pushButtons()}</div>
     ${rng("psize", "Size", Math.min(300, z), 20, 300, 5, z + "%")}
-    ${here && !p.pic ? `<div><span class="lab">Colour behind it</span>${swatches("pfill", x.fill || p.fill, col)}</div>` : ""}${here && (ws.length || cw.length) ? `<div><span class="lab">Colour of the words</span>${swatches("pink", inkNow(x), col)}</div>` : ""}
+    ${here && !p.pic ? `<div><span class="lab">Colour behind it</span>${swatches("pfill", x.fill || p.fill, col)}</div>` : ""}${here && (ws.length || cw.length) ? `<div><span class="lab">Colour of the words</span>${swatches("pink", inkNow(x), col)}</div>` : ""}${here && ws.length ? linePanel(x.id) : ""}
     ${!cp && (isChanged(x) || inkedIn(x.id).length) ? `<p class="sm mut num">Now ${esc(did(x))}.</p><div><button class="btn s" data-e="reset">Back to the original</button></div>` : ""}
     ${up || dn ? `<div><span class="lab">What is selected</span><div class="row wrap"><button class="btn s" data-e="wide" data-v="1" ${up ? "" : "disabled"}>${ic("plus")}Bigger part</button><button class="btn s" data-e="wide" data-v="-1" ${dn ? "" : "disabled"}>${ic("minus")}Smaller part</button></div></div>` : ""}
     ${
@@ -304,6 +349,7 @@ function thingPanel(o, x, head) {
     ${ws.length ? `<div><span class="lab">Words in it</span><div style="display:grid;gap:4px;justify-items:start">${ws.map((i) => `<button class="btn s" data-e="words" data-v="${i}">${esc(words(i).slice(0, 40))}</button>`).join("")}</div></div>` : ""}<p class="sm mut">It stays so for the whole scene. ${cp ? "It moves with the same animation as the first one." : "Lines that end at it come along."}</p>`;
 }
 Object.assign(EA, {
+  under: () => underline(),
   copything: () => copyThing(),
   hideit: () => hideIt(),
   unhide: (v) => showIt(v),

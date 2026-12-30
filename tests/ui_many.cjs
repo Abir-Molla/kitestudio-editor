@@ -172,8 +172,8 @@ const ok = (name, c, more = "") => {
     await z();
     ok("redo", moved(s0, await spots(), COINS, 120, -90));
     /* moved again: from where they stand now */
-    await p.keyboard.press("Alt+ArrowUp");
-    await p.keyboard.press("Alt+ArrowLeft");
+    await p.keyboard.press("ArrowUp");
+    await p.keyboard.press("ArrowLeft");
     await p.locator("#insp [data-e=push]").nth(1).click();
     await z();
     ok("keys and buttons move them all", moved(s0, await spots(), COINS, 118, -82), await spots());

@@ -78,6 +78,8 @@ open -a KiteStudio "/path/to/your/project"
 
 To watch slower or faster, choose a speed under the picture (`0.25x` to `2x`), or press `<` and `>`. The voice keeps its normal pitch. This is only for watching: the rendered video stays at its own speed.
 
+The speaker beside it turns the sound off and on (or press `Shift M`), and the slider makes it quieter. This too is only for watching: the rendered video keeps its own volume.
+
 The **Render** page has the same speed box for the finished video, and **Full screen** beside it (or press `F`; `Esc` goes back). `Space` plays and stops, the left and right arrows jump 5 seconds.
 
 The three tabs at the top are **Review** (only watch and leave notes), **Edit** and **Render**. The upright line in the timeline (the playhead) shows where you are. Drag it, or click a line on the left.
@@ -93,11 +95,14 @@ This changes the picture, not the voice. Captions can be changed the same way.
 
 **Bigger or smaller words:** click the words and drag **Font size** on the right. They keep their place and their movement, and the app tells you when they run out of their card. **Back to the original size** takes it back. A text you added yourself has the same slider.
 
+**Underline:** click the words and press **Underline** (or `U`). Press it again to take the line away.
+
 ## Move or recolour something in the picture
 
 1. Click a box, a card or a logo in the picture. It gets a blue frame.
 2. Drag it to a new place, or drag a corner to change its size.
-3. On the right you can change its colours, copy it, or hide it.
+3. For a small step, press an arrow key. With Shift the step is bigger.
+4. On the right you can change its colours, copy it, or hide it.
 
 It keeps its movement: a card that flies in still flies in, only to the new place.
 
@@ -113,14 +118,15 @@ A click on an empty place selects nothing.
 ## Add a zoom, box, arrow, blur or text
 
 1. Go to the second where it should start.
-2. Click a button over the picture: **Zoom, Box, Arrow, Blur, Cover** or **Text**.
-3. Drag it to its place in the picture.
+2. Click a button over the picture: **Zoom, Box, Arrow, Underline, Blur, Cover** or **Text**.
+3. Drag it to its place in the picture, or move it with the arrow keys.
 4. In the timeline, drag its ends to make it longer or shorter.
 
 | Button | Good for |
 | --- | --- |
 | Zoom | Going closer to one part of the picture |
-| Box, Arrow | Showing where to look |
+| Box, Arrow | Showing where to look. Several boxes at the same moment all stay clear, only the rest gets darker |
+| Underline | A line under words in a recording. With words of the video selected, it underlines those |
 | Blur, Cover | Hiding a name, an e-mail address or a number |
 | Text | A word or a short line on top |
 
@@ -176,7 +182,10 @@ Press **?** in the editor to see all of them.
 | < > | Watch slower or faster |
 | ← → | One frame back or forward, with Shift one second |
 | ↑ ↓ | Previous or next edit |
-| Z B A R V T | Zoom, box, arrow, blur, cover, text |
+| ← → ↑ ↓ with something selected on the picture | Move it, with Shift in bigger steps |
+| , . | One frame back or forward, also with something selected |
+| Shift M | Sound off or on |
+| Z B A U R V T | Zoom, box, arrow, underline, blur, cover, text |
 | C | Cut |
 | E | Sound |
 | M | Note |

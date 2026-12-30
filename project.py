@@ -827,14 +827,10 @@ def voices(E, L, moved, out):
 def added(E, M, P, out):
     """the added boxes, arrows, blurs, covers and texts as one layer on top of index.html, the zooms, and the added sounds"""
     T, (W, Hh) = (M["total"], M["size"])
-    draws = [
-        edits.draw(x, n)
-        for n, x in enumerate(
-            sorted(
-                (x for x in E.items if x["type"] in ("box", "arrow", "blur", "cover", "text")), key=lambda x: x["a"]
-            )
-        )
-    ]
+    draws = edits.draws(
+        sorted((x for x in E.items if x["type"] in ("box", "arrow", "blur", "cover", "text")), key=lambda x: x["a"]),
+        (W, Hh)
+    )
     zooms = [{k: x[k] for k in ("a", "b", "rect")} for x in E.items if x["type"] == "zoom"]
     snd = []
     # one that starts inside a cut is silent, as in web/engine.js soundsOf

@@ -76,7 +76,8 @@ window.HCSound = function (url) {
     off = 0,
     still = 0,
     lastP = null,
-    speed = 1; // how fast he watches: 1 = as the video is
+    speed = 1, // how fast he watches: 1 = as the video is
+    vol = 1;
   const buf = new Map(),
     live = new Map();
   const dec = window.OfflineAudioContext ? new OfflineAudioContext(1, 1, RATE) : null;
@@ -147,6 +148,7 @@ window.HCSound = function (url) {
       try {
         ac = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: "interactive" });
         out = ac.createGain();
+        out.gain.value = vol;
         out.connect(ac.destination);
       } catch (e) {
         ac = null;
@@ -223,12 +225,20 @@ window.HCSound = function (url) {
       if (!c || !o || c.s !== o.s || c.vol !== o.vol || c.file !== o.file || c.b - c.a !== o.b - o.a) drop(id, x);
     }
   }
+  /* vol: how loud it plays here, never in the video */
   return {
     set,
     tick,
     hush,
     wake,
     near,
+    set vol(v) {
+      vol = v;
+      if (out) out.gain.setTargetAtTime(v, ac.currentTime, 0.015);
+    },
+    get vol() {
+      return vol;
+    },
     set speed(v) {
       if (v === speed) return;
       speed = v;
