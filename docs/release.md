@@ -1,10 +1,12 @@
-**New: a font size for words.**
+**New: arrow keys, underline, volume, and several clear boxes at once.**
 
-- **Words in the video:** click them and drag **Font size** on the right, from 30% to 300%. They keep their place and their movement. **Back to the original size** takes it back
-- **A text you added yourself** has the same slider, from 50% to 300%
-- **The app tells you** when words run out of their card or lie on other words
+- **Arrow keys** move what you selected on the picture, a little at a time. With Shift it goes faster. `,` and `.` go one frame back or forward
+- **Several boxes** at the same moment all stay clear. Before, each one made the others darker
+- **Underline:** click words and press **Underline** or `U`. With nothing selected you get a blue line to put under words in a recording
+- **Volume and mute** beside the play button, only for watching. The rendered video keeps its own volume
+- **The key of each tool** is on its button, like `C` for Cut. The keys also work while your keyboard writes another script, such as Bangla
 
-If you open the same project on two computers, update KiteStudio on both: an older version cannot read a font size.
+If you open the same project on two computers, update KiteStudio on both: an older version cannot read an underline.
 
 ## Install or update on Windows
 
