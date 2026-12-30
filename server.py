@@ -475,6 +475,7 @@ class Job:
             )
             self.say(.97, "Checking the file")
             if E.cuts:
+                E.cuts = project.frame_cuts(E.cuts, fps)
                 cut, line = project.shorter(new, E.cuts, total, fps)
                 self.program(line, C / "cut.log", W)
                 system.over(cut, new, 20)
@@ -492,7 +493,7 @@ class Job:
                 raise No(f"{F.name} is open in another program, so the new one could not take its place. Close it there and render again.")
             # the captions as a file too, when the first video has them
             if any((f != srt for f in (P / "out").glob("*.srt"))):
-                srt.write_text(project.subtitles(P, data))
+                srt.write_text(project.subtitles(P, data, E.cuts))
         finally:
             for k in (".mp4", "-cut.mp4", "-level.mp4"):
                 system.patient(lambda: new.with_name(new.stem + k).unlink(missing_ok=True))

@@ -261,6 +261,22 @@ class Project(unittest.TestCase):
         finally:
             shutil.rmtree(P, ignore_errors=True)
 
+    def test_subtitles_follow_rendered_cut_frames(self):
+        P = A / "tests/vertical"
+        add = [
+            {"id": f"e{n}", "type": "cut", "start": edits.anchor("cut", .016 + .24 * n),
+             "end": edits.anchor("cut", .144 + .24 * n)}
+            for n in range(6)
+        ]
+        data = {"version": 1, "project": P.name, "add": add, "remove": [], "change": []}
+        # At 25 fps each cut removes four frames, not the requested .128 seconds.
+        with mock.patch.object(project, "renderer", return_value=("0.10.31", 25)):
+            self.assertIn("00:00:02,040 --> 00:00:03,540\nThree phrases", project.subtitles(P, data))
+        # An export uses the actual cuts even if the previous render had another frame rate.
+        cuts = project.frame_cuts(edits.Edits(P, data, 8).cuts, 50)
+        self.assertIn("00:00:02,280 --> 00:00:03,780\nThree phrases", project.subtitles(P, data, cuts))
+        self.assertIn("00:00:03,000 -->", project.subtitles(P, data, []))
+
     def test_as_loud_as_the_first_video(self):
         """the first video was made louder after its render; the edited one must not come out quieter"""
 
