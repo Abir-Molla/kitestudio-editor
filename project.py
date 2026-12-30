@@ -550,9 +550,10 @@ def caps_at(caps, lines, by):
     }
 
 
-def model(P, R):
+def model(P, R, sound_ids=None):
     """what the app gets to know about a project"""
-    snd, n, first = ([], {}, {})
+    snd, n = ([], {})
+    first = {} if sound_ids is None else sound_ids
     caps = sorted(
         [{**c, "s": s["id"]} for s in R["scenes"] if not s.get("ro") for c in s["caps"]], key=lambda c: c["a"]
     )
@@ -725,7 +726,8 @@ def placed(P, data, M):
 def bake(P, data, out):
     """a copy of the project with the edits written into its pages. On a Mac the copy takes no room: the big files are shared by the disk."""
     R = read(P)
-    M = model(P, R)
+    sound_ids = {}
+    M = model(P, R, sound_ids)
     E, did = placed(P, data, M)
     system.clear(out)
     out.mkdir(parents=True)
@@ -759,36 +761,43 @@ def bake(P, data, out):
         }
         if not s.get("ro") and (any(did[s["id"]]) or mine):
             by[s["file"]] = (*did[s["id"]], mine)
-    vol = {x[4]: E.change[x[4]]["vol"] for x in M["xsound"] if x[4] in E.change}
+    vol = {at: E.change[k]["vol"] for at, k in sound_ids.items() if k in E.change}
     for f, (texts, things, mine) in by.items():
         g = out / f
         g.write_text(baked(g.read_text(), texts, things, mine))
-    voices(E, L, moved, out)
     if vol:
-        seen = {}
-
+        # Use the original tag positions before voices() splits a narration into phrases.
         def one(m):
-            a = attrs(m[1])
-            if not a.get("src"):
-                return m[0]
-            k = re.sub(r"[^\w-]", "-", Path(a["src"]).stem)[:40] or "sound"
-            seen[k] = seen.get(k, -1) + 1
-            v = vol.get(f"loud/{k}/{seen[k]}")
+            v = vol.get((f, next(k)))
             if v is None:
                 return m[0]
+            a = attrs(m[1])
             new = f"{num(a.get('data-volume'), 1.0) * v:.4g}"
             t = m[0]
             return re.sub(r"""(\bdata-volume\s*=\s*)(["']).*?\2""", lambda q: f'{q[1]}"{new}"', t, count=1) if "data-volume" in a else re.sub(r"^<audio", f'<audio data-volume="{new}"', t, flags=re.I)
-        done = set()
-        # a file that is used twice is counted twice, as model() does, but written once
-        for f in ["index.html", *[s["file"] for s in M["scenes"][1:]]]:
+
+        for f in dict.fromkeys(f for f, _ in vol):
+            k = iter(range(10 ** 6))
             g = out / f
-            new = AUDIO.sub(one, g.read_text())
-            if f not in done:
-                g.write_text(new)
-            done.add(f)
+            g.write_text(edit_audio(g.read_text(), f, one))
+    voices(E, L, moved, out)
     added(E, M, P, out)
     return E
+
+
+def content(h):
+    return re.search(
+        r"(<template\b[^>]*>)(.*)(</template>)", h, re.S | re.I
+    ) or re.search(r"(<body\b[^>]*>)(.*)(</body>)", h, re.S | re.I)
+
+
+def edit_audio(h, f, one):
+    """Count the same tags as read(): inside the page, excluding scripts in a scene."""
+    t = content(h)
+    inner = t[2]
+    scripts = [] if f == "index.html" else [m.span() for m in SCRIPT.finditer(inner)]
+    changed = AUDIO.sub(lambda m: m[0] if any(a <= m.start() < b for a, b in scripts) else one(m), inner)
+    return h[:t.start(2)] + changed + h[t.end(2):]
 
 
 def voices(E, L, moved, out):
@@ -819,7 +828,7 @@ def voices(E, L, moved, out):
                 tags.append("<audio " + " ".join((f'{u}="{H.escape(v)}"' for u, v in x.items())) + "></audio>")
             return "\n".join(tags)
         t = g.read_text()
-        new = AUDIO.sub(one, t)
+        new = edit_audio(t, f, one)
         if new != t:
             g.write_text(new)
 
@@ -886,9 +895,7 @@ def later(js, ids):
 
 def baked(h, texts, things, mine={}):
     """one page with the changed words and things. mine: captions that moved {number of the thing: (start, length, seconds moved, ids)}"""
-    t = re.search(
-        r"(<template\b[^>]*>)(.*)(</template>)", h, re.S | re.I
-    ) or re.search(r"(<body\b[^>]*>)(.*)(</body>)", h, re.S | re.I)
+    t = content(h)
     inner = mt.put_texts(t[2], texts)
     if mine:
         q, n = (mt.TAGS.split(inner), 0)

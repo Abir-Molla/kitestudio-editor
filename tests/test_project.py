@@ -212,6 +212,9 @@ class Project(unittest.TestCase):
             (P / f"compositions/{f}.html").write_text(
                 f'<template><div data-composition-id="{f}"><audio src="assets/pop.wav" data-start="0" data-duration="1" data-volume="1"></audio></div></template>'
             )
+        b = P / "compositions/b.html"
+        js = """<script>const sample = '<audio src="demo.wav"></audio>';</script>"""
+        b.write_text(b.read_text().replace("<audio", js + "<audio"))
         x = project.model(P, project.read(P))["xsound"]
         self.assertEqual([q[1] for q in x], [0, 2, 4])
         # the second use says whose volume it has
@@ -219,7 +222,29 @@ class Project(unittest.TestCase):
         off = {"id": x[2][4], "was": x[2][5], "nth": [2, 3], "vol": 0}
         project.bake(P, {**edits.none(P), "change": [off]}, T / "out")
         vol = lambda f: re.findall(r'data-volume="([^"]*)"', (T / f"out/compositions/{f}.html").read_text())
+        self.assertIn(js, (T / "out/compositions/b.html").read_text())
         self.assertEqual((vol("a"), vol("b")), (["1"], ["0"]))
+
+    def test_sound_and_voice_with_the_same_filename(self):
+        P = R / "same-name"
+        shutil.copytree(A / "tests/vertical", P)
+        (P / "assets/voice.wav").rename(P / "assets/take.wav")
+        (P / "assets/whoosh.wav").rename(P / "assets/sfx/take.wav")
+        f = P / "index.html"
+        js = """<script>const sample = '<audio src="demo.wav"></audio>';</script>"""
+        h = f.read_text().replace("assets/voice.wav", "assets/take.wav").replace("assets/whoosh.wav", "assets/sfx/take.wav")
+        f.write_text(h.replace("</head>", js + "</head>"))
+        M = project.model(P, project.read(P))
+        snd, line = M["xsound"][0], M["xlines"][0]
+        mute = {"id": snd[4], "was": snd[5], "nth": [0, 1], "vol": 0}
+        quiet = {"id": line["v"], "was": line["sig"], "vol": .5}
+        for changes, expected in (([mute], [.9, .9, 0]), ([mute, quiet], [.45, .9, .9, 0])):
+            with self.subTest(changes=changes):
+                project.bake(P, {**edits.none(P), "change": changes}, T / "out")
+                page = (T / "out/index.html").read_text()
+                self.assertIn(js, page)
+                tags = project.AUDIO.findall(project.split(page)[1])
+                self.assertEqual([float(project.attrs(a)["data-volume"]) for a in tags], expected)
 
     def test_a_sound_that_starts_in_a_cut(self):
         """silent in the render, as in the preview; one that starts where the cut ends is heard"""
