@@ -927,14 +927,19 @@ def baked(h, texts, things, mine={}):
     return h[:t.start(2)] + inner + h[t.end(2):]
 
 
+def frame_cuts(cuts, fps):
+    """Use the same whole frames for trimming, duration checks and subtitle timing."""
+    at = lambda t: round(t * fps) / fps
+    return [(at(a), at(b)) for a, b in cuts]
+
+
 def shorter(f, cuts, total, fps):
     """the rendered file without the parts that were cut out, picture and sound. The picture is made again only here, so without a cut the file is what HyperFrames made"""
-    at = lambda t: round(t * fps) / fps
     keep, p = ([], 0.0)
     for a, b in cuts:
-        if at(a) - p > .5 / fps:
-            keep.append((p, at(a)))
-        p = max(p, at(b))
+        if a - p > .5 / fps:
+            keep.append((p, a))
+        p = max(p, b)
     if total - p > .5 / fps:
         keep.append((p, total + 1))
     has = bool(
@@ -1014,11 +1019,15 @@ def level(P, f):
     )
 
 
-def subtitles(P, data):
+def subtitles(P, data, cuts=None):
     """the captions as an .srt, on the clock of the finished file"""
     R = read(P)
     M = model(P, R)
     E, did = placed(P, data, M)
+    if cuts is not None:
+        E.cuts = cuts
+    elif E.cuts:
+        E.cuts = frame_cuts(E.cuts, renderer(P)[1])
     at = caps_at(
         M["hfcaps"], M["xlines"],
         {n: float(E.change[l["id"]]["by"]) for n, l in enumerate(M["xlines"]) if l["id"] in E.change}
